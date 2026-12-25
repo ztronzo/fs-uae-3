@@ -385,6 +385,7 @@ typedef struct fs_emu_menu {
     int count;
     void (*update)(struct fs_emu_menu* menu);
     int idata;
+    int scroll;
 } fs_emu_menu;
 
 bool fs_emu_menu_mode(void);

@@ -7,6 +7,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 ### Added
 
 - A controller which is disconnected during a game and connected again works again, in the same port.
+- The menu scrolls when it has more items than fit, and has a tighter item spacing.
 - Allow autoswitching between mouse and cd32 mode for joystick port 1 also.
 - The build header at the top of the log file: the version, who made the build (its origin), the commit, the build date and environment, and the library versions.
 - Development builds are versioned `<version>-dev.<date>T<time>+g<commit>`.

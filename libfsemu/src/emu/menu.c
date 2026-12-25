@@ -311,6 +311,10 @@ fs_emu_menu_item *fs_emu_menu_item_new()
 
 void fs_emu_menu_append_item(fs_emu_menu *menu, fs_emu_menu_item *item)
 {
+    if (menu->count == FS_EMU_MENU_MAX_ITEMS) {
+        fs_log("WARNING: Too many menu items, ignoring one\n");
+        return;
+    }
     menu->items[menu->count] = item;
     menu->count += 1;
 }
@@ -440,25 +444,57 @@ void fs_emu_menu_init_opengl()
     initialize();
 }
 
-#define GROUP_SPACING 26
+#define ITEM_SPACING 46
+#define GROUP_SPACING 20
 #define HEADING_TEXT_LEFT (1920 - 560 + 40 + 20 - 28)
 #define ITEM_TEXT_LEFT    (1920 - 560 + 40 + 20)
 #define SIDEBAR_START_Y   (1080 - 90 - 50)
+#define SIDEBAR_END_Y     16
+/* Items to keep visible after (and before) the selected one. */
+#define SCROLL_MARGIN     3
 
-static int render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
+/* How far below the item before it an item is. */
+static int item_distance(fs_emu_menu *menu, int index)
+{
+    if (menu->items[index]->type == FS_EMU_MENU_ITEM_TYPE_HEADING) {
+        return ITEM_SPACING + GROUP_SPACING;
+    }
+    return ITEM_SPACING;
+}
+
+/* Scrolls as little as possible to show the selected item with some of the
+ * items around it. A menu which fits is never scrolled. */
+static void update_scroll(fs_emu_menu *menu)
+{
+    int first = MAX(0, menu->index - SCROLL_MARGIN);
+    int last = MIN(menu->count - 1, menu->index + SCROLL_MARGIN);
+    int offset = 0;
+    int first_offset = 0;
+    int last_offset = 0;
+    for (int i = 0; i < menu->count; i++) {
+        if (i > 0) {
+            offset += item_distance(menu, i);
+        }
+        if (i == first) {
+            first_offset = offset;
+        }
+        if (i == last) {
+            last_offset = offset;
+        }
+    }
+    int height = SIDEBAR_START_Y - SIDEBAR_END_Y;
+    menu->scroll = MAX(menu->scroll, last_offset - height);
+    menu->scroll = MIN(menu->scroll, first_offset);
+    menu->scroll = MIN(menu->scroll, MAX(0, offset - height));
+}
+
+static void render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
         int index, int y)
 {
     int selected = (menu->index == index) && !g_top_menu_focus;
     fs_emu_menu_item *item = fs_emu_menu_item_at(menu, index);
-    int result = 0;
-    if (item->type == FS_EMU_MENU_ITEM_TYPE_HEADING) {
-        if (index > 0) {
-            y -= GROUP_SPACING;
-            result = 1;
-        }
-    }
     if (sel != selected) {
-        return result;
+        return;
     }
     //int x = 1400;
     //int x = 1920 - 560 + 40;
@@ -495,8 +531,8 @@ static int render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
             if (mode == 0) {
                 fs_gl_blending(1);
                 fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
-                fs_emu_draw_texture(TEXTURE_ITEM_BACKGROUND,
-                        1920 - 540 + 13, y - 18);
+                fs_emu_draw_texture_with_size(TEXTURE_ITEM_BACKGROUND,
+                        1920 - 540 + 13, y - 8, 540, 76);
             }
         }
         if (item->disabled) {
@@ -533,7 +569,6 @@ static int render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
         }
         */
     }
-    return result;
 }
 
 static void render_sidebar(int mode)
@@ -551,24 +586,21 @@ static void render_sidebar(int mode)
             }
         }
     }
-    int count = menu->count;
-    /* Render unselected items */
-    int y = SIDEBAR_START_Y;
-    for (int i = 0; i < count; i++) {
-        int result = render_sidebar_item(mode, 0, menu, i, y);
-        if (result) {
-            y -= GROUP_SPACING;
-        }
-        y -= 54;
+    if (mode == 0) {
+        update_scroll(menu);
     }
-    /* Render selected items */
-    y = SIDEBAR_START_Y;
-    for (int i = 0; i < count; i++) {
-        int result = render_sidebar_item(mode, 1, menu, i, y);
-        if (result) {
-            y -= GROUP_SPACING;
+    /* Render unselected items, then the selected item */
+    for (int sel = 0; sel < 2; sel++) {
+        int y = SIDEBAR_START_Y + menu->scroll;
+        for (int i = 0; i < menu->count; i++) {
+            if (i > 0) {
+                y -= item_distance(menu, i);
+            }
+            if (y > SIDEBAR_START_Y || y < SIDEBAR_END_Y) {
+                continue;
+            }
+            render_sidebar_item(mode, sel, menu, i, y);
         }
-        y -= 54;
     }
 }
 
