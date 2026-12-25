@@ -23,9 +23,6 @@
 /// The context is that nothing (no emulated device) is inserted into the
 /// joystick port.
 #define NO_AMIGA_DEVICE _("No Amiga Device")
-#define PAUSE_ITEM_INDEX 1
-#define INPUT_ITEM_INDEX 7
-#define MEDIA_ITEM_INDEX 11
 
 static int pause_function(fs_emu_menu_item *item, void **data) {
     fs_emu_log("pause_function\n");
@@ -109,28 +106,24 @@ static char *get_floppy_label(const char* path) {
 #endif
 }
 
-static char g_input_desc[FS_UAE_NUM_INPUT_PORTS][MAX_DEVICE_NAME_LEN + 1] = {};
-
 static void update_input_item(fs_emu_menu_item *item, int port)
 {
-    int mode = g_fs_uae_input_ports[port].mode;
-    g_input_desc[port][0] = '[';
-    g_input_desc[port][2] = ']';
-    g_input_desc[port][3] = ' ';
-    if (mode == AMIGA_JOYPORT_NONE) {
-        g_input_desc[port][1] = 'X';
-    }
-    else if (mode == AMIGA_JOYPORT_DJOY) {
-        g_input_desc[port][1] = 'J';
-    }
-    else if (mode == AMIGA_JOYPORT_CD32JOY) {
-        g_input_desc[port][1] = 'C';
-    }
-    else if (mode == AMIGA_JOYPORT_MOUSE) {
-        g_input_desc[port][1] = 'M';
-    }
-    else {
-        g_input_desc[port][1] = '?';
+    char mode;
+    switch (g_fs_uae_input_ports[port].mode) {
+    case AMIGA_JOYPORT_NONE:
+        mode = 'X';
+        break;
+    case AMIGA_JOYPORT_DJOY:
+        mode = 'J';
+        break;
+    case AMIGA_JOYPORT_CD32JOY:
+        mode = 'C';
+        break;
+    case AMIGA_JOYPORT_MOUSE:
+        mode = 'M';
+        break;
+    default:
+        mode = '?';
     }
     const char* s = g_fs_uae_input_ports[port].device;
     if (s[0] == '\0') {
@@ -142,9 +135,72 @@ static void update_input_item(fs_emu_menu_item *item, int port)
     else if (strcmp(s, "MOUSE") == 0) {
         s = _("Mouse");
     }
+    char *title = g_strdup_printf("%d [%c] %s", port, mode, s);
+    fs_emu_menu_item_set_title(item, title);
+    g_free(title);
+}
 
-    strncpy(g_input_desc[port] + 4, s, MAX_DEVICE_NAME_LEN - 4);
-    fs_emu_menu_item_set_title(item, g_input_desc[port]);
+/* Some menus are made again whenever they are updated. These two keep the
+ * same item selected, by its function and idata. */
+
+typedef struct {
+    int (*activate)(fs_emu_menu_item *item, void **data);
+    int idata;
+    int index;
+} menu_selection;
+
+static menu_selection clear_menu(fs_emu_menu *menu)
+{
+    menu_selection selection = { NULL, 0, menu->index };
+    if (menu->count > 0) {
+        selection.activate = menu->items[menu->index]->activate;
+        selection.idata = menu->items[menu->index]->idata;
+    }
+    for (int i = 0; i < menu->count; i++) {
+        fs_unref(menu->items[i]);
+    }
+    menu->count = 0;
+    return selection;
+}
+
+static void restore_menu_selection(fs_emu_menu *menu, menu_selection selection)
+{
+    int first = 0;
+    int last = 0;
+    menu->index = 0;
+    for (int i = 0; i < menu->count; i++) {
+        fs_emu_menu_item *item = menu->items[i];
+        if (item->type == FS_EMU_MENU_ITEM_TYPE_HEADING) {
+            continue;
+        }
+        if (first == 0) {
+            first = i;
+        }
+        if (i <= selection.index) {
+            last = i;
+        }
+        if (selection.activate != NULL &&
+                item->activate == selection.activate &&
+                item->idata == selection.idata) {
+            menu->index = i;
+            return;
+        }
+    }
+    /* It is gone: the one which is in its place, or the first. */
+    menu->index = last ? last : first;
+}
+
+static fs_emu_menu_item *add_menu_item(fs_emu_menu *menu, const char *title,
+        int type, int (*function)(fs_emu_menu_item *item, void **data))
+{
+    fs_emu_menu_item *item = fs_emu_menu_item_new();
+    fs_emu_menu_append_item(menu, item);
+    fs_emu_menu_item_set_title(item, title);
+    fs_emu_menu_item_set_type(item, type);
+    if (function) {
+        fs_emu_menu_item_set_activate_function(item, function);
+    }
+    return item;
 }
 
 static void get_drive_for_index(int index, int *type, int *drive) {
@@ -178,71 +234,6 @@ static void get_drive_for_index(int index, int *type, int *drive) {
     }
     *type = -1;
     *drive = 0;
-}
-
-static void update_main_menu(fs_emu_menu *menu) {
-    fs_emu_log("update_main_menu\n");
-    fs_emu_menu_item *item = menu->items[PAUSE_ITEM_INDEX];
-    if (fs_emu_is_paused()) {
-        fs_emu_menu_item_set_title(item, _("Resume"));
-    }
-    else {
-        fs_emu_menu_item_set_title(item, _("Pause"));
-    }
-    update_input_item(menu->items[INPUT_ITEM_INDEX], 1);
-    update_input_item(menu->items[INPUT_ITEM_INDEX + 1], 0);
-    int media_item_first_index = MEDIA_ITEM_INDEX;
-
-    int drive, type;
-    for (int i = 0; i < 4; i++) {
-        item = menu->items[media_item_first_index + i];
-        get_drive_for_index(i, &type, &drive);
-        //printf("index %d => %d %d\n", i, type, drive);
-        if (type == 0) { // floppy
-            if (amiga_floppy_get_drive_type(
-                    drive) == AMIGA_FLOPPY_DRIVE_NONE) {
-                fs_emu_menu_item_set_title(item, _("Disabled"));
-                fs_emu_menu_item_set_enabled(item, 0);
-            }
-            else {
-                const char *path = amiga_floppy_get_file(drive);
-                fs_emu_log("floppy in %d: %s\n", drive, path);
-                if (path == NULL || *path == 0) {
-                    /// TRANSLATORS: Empty or nothing
-                    char *title = g_strdup_printf(_("DF%d: Empty"), drive);
-                    fs_emu_menu_item_set_title(item, title);
-                    free(title);
-                }
-                else {
-                    char *label = get_floppy_label(path);
-                    fs_emu_menu_item_set_title(item, label);
-                    free(label);
-                }
-                fs_emu_menu_item_set_enabled(item, 1);
-            }
-        }
-        else if (type == 1) { // CD
-            const char *path = amiga_cdrom_get_file(drive);
-            fs_emu_log("CD in %d: %s\n", drive, path);
-            if (path == NULL || *path == 0) {
-                /// TRANSLATORS: Empty or nothing
-                char *title = g_strdup_printf(_("CD%d: Empty"), drive);
-                fs_emu_menu_item_set_title(item, title);
-                free(title);
-            }
-            else {
-                // FIXME: not really that useful for CDs
-                char *label = get_floppy_label(path);
-                fs_emu_menu_item_set_title(item, label);
-                free(label);
-            }
-            fs_emu_menu_item_set_enabled(item, 1);
-        }
-        else {
-            fs_emu_menu_item_set_title(item, _("Disabled"));
-            fs_emu_menu_item_set_enabled(item, 0);
-        }
-    }
 }
 
 static int g_last_save_slot = 0;
@@ -971,188 +962,197 @@ static int input_menu_function(
     return FS_EMU_MENU_RESULT_MENU;
 }
 
-static void add_input_item(fs_emu_menu *menu, int index)
+static void add_input_item(fs_emu_menu *menu, int port)
 {
-    fs_emu_menu_item *item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    gchar *title;
-    if (index == 0) {
-        title = g_strdup_printf(_("Mouse Port"));
-    } else if (index == 1) {
-        title = g_strdup_printf(_("Joystick Port"));
-    } else {
-        title = g_strdup_printf(_("Joystick Port %d"), index);
-    }
-    fs_emu_menu_item_set_title(item, title);
-    g_free(title);
-    if (index >= 4) {
-        if (g_fs_uae_input_ports[index].mode == AMIGA_JOYPORT_NONE) {
-            fs_emu_menu_item_set_enabled(item, 0);
-        }
-    }
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_idata(item, index);
-    fs_emu_menu_item_set_activate_function(item, input_menu_function);
+    fs_emu_menu_item *item = add_menu_item(
+            menu, "", FS_EMU_MENU_ITEM_TYPE_MENU, input_menu_function);
+    fs_emu_menu_item_set_idata(item, port);
+    update_input_item(item, port);
 }
 
+/* The joystick port first, then the mouse port and the others. */
+static int port_at(int position)
+{
+    return position < 2 ? 1 - position : position;
+}
+
+static bool port_is_enabled(int port)
+{
+    return g_fs_uae_input_ports[port].mode != AMIGA_JOYPORT_NONE;
+}
+
+/* The ports which are not in the main menu, because they are disabled. */
 static void update_input_options_menu(fs_emu_menu *menu)
 {
-    update_input_item(menu->items[1], 1);
-    update_input_item(menu->items[3], 0);
-    update_input_item(menu->items[5], 2);
-    update_input_item(menu->items[6], 3);
-    for (int i = 4; i < FS_UAE_NUM_INPUT_PORTS; i++) {
-        update_input_item(menu->items[4 + i], i);
+    menu_selection selection = clear_menu(menu);
+    const char *headings[] = {
+        _("Joystick Port"),
+        _("Mouse Port"),
+        /// TRANSLATORS: This is a menu entry and must not be too long
+        _("Parallel Joystick Ports"),
+        NULL,
+        /// TRANSLATORS: This is a menu entry and must not be too long
+        _("Custom Joystick Ports"),
+    };
+    const char *heading = NULL;
+    for (int i = 0; i < FS_UAE_NUM_INPUT_PORTS; i++) {
+        if (i < 5 && headings[i] != NULL) {
+            heading = headings[i];
+        }
+        int port = port_at(i);
+        if (port_is_enabled(port)) {
+            continue;
+        }
+        if (heading != NULL) {
+            add_menu_item(menu, heading, FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+            heading = NULL;
+        }
+        add_input_item(menu, port);
+        if (port >= 4) {
+            fs_emu_menu_item_set_enabled(menu->items[menu->count - 1], 0);
+        }
     }
+    if (menu->count == 0) {
+        add_menu_item(menu, _("Input Options"),
+                      FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    }
+    restore_menu_selection(menu, selection);
 }
 
 static int input_options_menu_function(
         fs_emu_menu_item *menu_item, void **result_data)
 {
     fs_emu_log("input_options_menu_function\n");
-
-    fs_emu_menu_item *item;
     fs_emu_menu *menu = fs_emu_menu_new();
     fs_emu_menu_set_update_function(menu, update_input_options_menu);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Joystick Port"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    add_input_item(menu, 1);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Mouse Port"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    add_input_item(menu, 0);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    /// TRANSLATORS: This is a menu entry and must not be too long
-    fs_emu_menu_item_set_title(item, _("Parallel Joystick Ports"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    add_input_item(menu, 2);
-    add_input_item(menu, 3);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    /// TRANSLATORS: This is a menu entry and must not be too long
-    fs_emu_menu_item_set_title(item, _("Custom Joystick Ports"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    for (int i = 4; i < FS_UAE_NUM_INPUT_PORTS; i++) {
-        add_input_item(menu, i);
-    }
-
+    update_input_options_menu(menu);
     *result_data = menu;
     return FS_EMU_MENU_RESULT_MENU;
 }
 
-void fs_uae_configure_menu() {
-    fs_emu_log("fs_uae_configure_menu\n");
+/* A drive with its disk or CD, for instance "DF0: Disk 1". */
+static void add_media_item(fs_emu_menu *menu, int index, int type, int drive)
+{
+    const char *path = type == 0 ?
+            amiga_floppy_get_file(drive) : amiga_cdrom_get_file(drive);
+    char *title;
+    if (path == NULL || *path == 0) {
+        /// TRANSLATORS: Empty or nothing
+        title = g_strdup_printf(type == 0 ? _("DF%d: Empty") :
+                                /// TRANSLATORS: Empty or nothing
+                                _("CD%d: Empty"), drive);
+    }
+    else {
+        char *label = get_floppy_label(path);
+        title = g_strdup_printf("%s%d: %s", type == 0 ? "DF" : "CD", drive,
+                                label);
+        free(label);
+    }
+    fs_emu_menu_item *item = add_menu_item(
+            menu, title, FS_EMU_MENU_ITEM_TYPE_MENU, media_menu_function);
+    fs_emu_menu_item_set_idata(item, index);
+    g_free(title);
+}
+
+#define NUM_FLOPPY_DRIVES 4
+
+static bool floppy_drive_is_enabled(int drive)
+{
+    return drive < amiga_get_num_floppy_drives() &&
+            amiga_floppy_get_drive_type(drive) != AMIGA_FLOPPY_DRIVE_NONE;
+}
+
+/* The floppy drives this Amiga does not have. */
+static int media_options_menu_function(
+        fs_emu_menu_item *menu_item, void **result_data)
+{
+    fs_emu_menu *menu = fs_emu_menu_new();
+    add_menu_item(menu, _("Removable Media"),
+                  FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    for (int i = 0; i < NUM_FLOPPY_DRIVES; i++) {
+        if (floppy_drive_is_enabled(i)) {
+            continue;
+        }
+        char *title = g_strdup_printf("DF%d: %s", i, _("Disabled"));
+        fs_emu_menu_item *item = add_menu_item(
+                menu, title, FS_EMU_MENU_ITEM_TYPE_ITEM, NULL);
+        fs_emu_menu_item_set_enabled(item, 0);
+        g_free(title);
+    }
+    menu->index = menu->count > 1 ? 1 : 0;
+    *result_data = menu;
+    return FS_EMU_MENU_RESULT_MENU;
+}
+
+static void update_main_menu(fs_emu_menu *menu)
+{
+    fs_emu_log("update_main_menu\n");
+    menu_selection selection = clear_menu(menu);
     fs_emu_menu_item *item;
+    bool save_states = !fs_config_false(OPTION_SAVE_STATES);
+
+    add_menu_item(menu, _("Emulator Control"),
+                  FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    add_menu_item(menu, fs_emu_is_paused() ? _("Resume") : _("Pause"),
+                  FS_EMU_MENU_ITEM_TYPE_ITEM, pause_function);
+    item = add_menu_item(menu, _("Load State"), FS_EMU_MENU_ITEM_TYPE_ITEM,
+                         load_states_menu_function);
+    fs_emu_menu_item_set_enabled(item, save_states);
+    item = add_menu_item(menu, _("Save State"), FS_EMU_MENU_ITEM_TYPE_ITEM,
+                         save_states_menu_function);
+    fs_emu_menu_item_set_enabled(item, save_states);
+
+    add_menu_item(menu, _("Amiga Control"),
+                  FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    add_menu_item(menu, _("Reset Amiga"), FS_EMU_MENU_ITEM_TYPE_ITEM,
+                  reset_menu_function);
+
+    /* All ports in use. The disabled ones are under More. */
+    add_menu_item(menu, _("Input Options"),
+                  FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    bool more = false;
+    for (int i = 0; i < FS_UAE_NUM_INPUT_PORTS; i++) {
+        int port = port_at(i);
+        if (port_is_enabled(port)) {
+            add_input_item(menu, port);
+        } else {
+            more = true;
+        }
+    }
+    if (more) {
+        add_menu_item(menu, _("More..."), FS_EMU_MENU_ITEM_TYPE_MENU,
+                      input_options_menu_function);
+    }
+
+    /* The same for the drives. */
+    add_menu_item(menu, _("Removable Media"),
+                  FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    for (int i = 0; ; i++) {
+        int type, drive;
+        get_drive_for_index(i, &type, &drive);
+        if (type == -1) {
+            break;
+        }
+        if (type == 1 || floppy_drive_is_enabled(drive)) {
+            add_media_item(menu, i, type, drive);
+        }
+    }
+    more = false;
+    for (int i = 0; i < NUM_FLOPPY_DRIVES; i++) {
+        more = more || !floppy_drive_is_enabled(i);
+    }
+    if (more) {
+        add_menu_item(menu, _("More..."), FS_EMU_MENU_ITEM_TYPE_MENU,
+                      media_options_menu_function);
+    }
+    restore_menu_selection(menu, selection);
+}
+
+void fs_uae_configure_menu()
+{
+    fs_emu_log("fs_uae_configure_menu\n");
     fs_emu_menu *menu = fs_emu_menu_new();
     fs_emu_menu_set_update_function(menu, update_main_menu);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Emulator Control"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Pause"));
-    fs_emu_menu_item_set_activate_function(item, pause_function);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Load State"));
-    fs_emu_menu_item_set_activate_function(item, load_states_menu_function);
-    if (fs_config_false(OPTION_SAVE_STATES)) {
-        fs_emu_menu_item_set_enabled(item, 0);
-    }
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Save State"));
-    fs_emu_menu_item_set_activate_function(item, save_states_menu_function);
-    if (fs_config_false(OPTION_SAVE_STATES)) {
-        fs_emu_menu_item_set_enabled(item, 0);
-    }
-/*
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("More..."));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_enabled(item, 0);
-*/
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Amiga Control"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Reset Amiga"));
-    fs_emu_menu_item_set_activate_function(item, reset_menu_function);
-/*
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("More..."));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_enabled(item, 0);
-*/
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Input Options"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    add_input_item(menu, 1);
-    add_input_item(menu, 0);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("More..."));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    //fs_emu_menu_item_set_enabled(item, 0);
-    fs_emu_menu_item_set_activate_function(item, input_options_menu_function);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Removable Media"));
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, "");
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_idata(item, 0);
-    fs_emu_menu_item_set_activate_function(item, media_menu_function);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, "");
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_idata(item, 1);
-    fs_emu_menu_item_set_activate_function(item, media_menu_function);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, "");
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_idata(item, 2);
-    fs_emu_menu_item_set_activate_function(item, media_menu_function);
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, "");
-    fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_MENU);
-    fs_emu_menu_item_set_idata(item, 3);
-    fs_emu_menu_item_set_activate_function(item, media_menu_function);
-
+    update_main_menu(menu);
     fs_emu_menu_set_current(menu);
 }
