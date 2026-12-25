@@ -1286,6 +1286,24 @@ int fs_emu_configure_joystick(
     return 0;
 }
 
+/* When two buttons (or a button and a key, or a stick and a d-pad) have the
+ * same action, releasing one of them does not end it while the other one is
+ * still held. A press is always sent, so the Amiga's state can be corrected
+ * after a state was loaded, for instance. */
+static bool action_is_still_held(int index, int action, int state)
+{
+    if (state != 0) {
+        return false;
+    }
+    for (int i = 0; i < MAX_DEVICES * SLOTS; i++) {
+        if (g_input_state[i] && g_input_action_table[i] == action &&
+                i != index) {
+            return true;
+        }
+    }
+    return false;
+}
+
 //                printf("index %d action %d\n", index, action);
 //printf("index %d state = %d g_input_state[index] = %d\n", index, state, g_input_state[index]);
 //if (!g_fs_emu_menu_mode) {
@@ -1313,7 +1331,9 @@ int fs_emu_configure_joystick(
                 int action = g_input_action_table[index]; \
                 if (action) {\
                     handled = 1; \
-                    queue_input_event_with_state(action, state); \
+                    if (!action_is_still_held(index, action, state)) { \
+                        queue_input_event_with_state(action, state); \
+                    } \
                 } \
             } \
         }
@@ -1471,6 +1491,17 @@ int fs_emu_process_key_event(int key_code, int key_mod, int state)
 
     int index = key_index(key_code, key_mod, 0);
 
+    /* Remember which keys are held, with the modifiers they were pressed
+     * with. */
+    static int pressed_index[FS_ML_KEY_LAST];
+    if (key_code > 0 && key_code < FS_ML_KEY_LAST) {
+        g_input_state[pressed_index[key_code]] = 0;
+        pressed_index[key_code] = state ? index : 0;
+        if (state) {
+            g_input_state[index] = 1;
+        }
+    }
+
     if (fs_emu_menu_or_dialog_is_active()) {
 #if 0
         //printf("in menu mode\n");
@@ -1498,7 +1529,13 @@ int fs_emu_process_key_event(int key_code, int key_mod, int state)
                 key_code, key_mod, state, g_fs_emu_key_names[key_code]);
     }
     // 65536 is also used as null event
-    if (input_event > 0 && input_event < 65536) {
+    if (input_event > 0 && input_event < 65536 &&
+            action_is_still_held(index, input_event, state)) {
+        if (g_fs_log_input) {
+            fs_log("  = release (index %d) => still held\n", index);
+        }
+    }
+    else if (input_event > 0 && input_event < 65536) {
         if (g_fs_log_input) {
             fs_log("  = press (index %d) => "
                     "input event %d\n", index, input_event);
@@ -1881,8 +1918,17 @@ static int input_function(fs_ml_event *event)
         else if (event->button.button == FS_ML_BUTTON_WHEELDOWN) {
             state = state * -1;
         }
-        int input_event = g_input_action_table[mouse_index(
-                event->button.device, 0, 0, event->button.button)];
+        int index = mouse_index(
+                event->button.device, 0, 0, event->button.button);
+        int input_event = g_input_action_table[index];
+        if (event->button.button == FS_ML_BUTTON_LEFT ||
+                event->button.button == FS_ML_BUTTON_MIDDLE ||
+                event->button.button == FS_ML_BUTTON_RIGHT) {
+            g_input_state[index] = state != 0;
+            if (action_is_still_held(index, input_event, state)) {
+                input_event = 0;
+            }
+        }
         if (input_event > 0) {
             if (g_fs_log_input) {
                 fs_log(" => button input_event %d state %d\n",
