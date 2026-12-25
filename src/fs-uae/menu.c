@@ -125,20 +125,16 @@ static void update_input_item(fs_emu_menu_item *item, int port)
     default:
         mode = '?';
     }
-    /* Net play: the players with a controller in this port. Else its number. */
+    /* Net play: the players with a controller in this port. */
     char *players = NULL;
 #ifdef WITH_NETPLAY
     players = fs_emu_netplay_port_players(port);
 #endif
-    if (players == NULL || players[0] == '\0') {
-        g_free(players);
-        players = g_strdup_printf("%d", port);
-    }
+    bool has_players = players != NULL && players[0] != '\0';
     const char* s = g_fs_uae_input_ports[port].device;
     if (s[0] == '\0') {
         /* No need to say so when it is another player's port. */
-        s = players[0] >= '0' && players[0] <= '9' && players[1] == '\0' ?
-                NO_HOST_DEVICE : "";
+        s = has_players ? "" : NO_HOST_DEVICE;
     }
     else if (strcmp(s, "KEYBOARD") == 0) {
         s = _("Keyboard");
@@ -146,7 +142,8 @@ static void update_input_item(fs_emu_menu_item *item, int port)
     else if (strcmp(s, "MOUSE") == 0) {
         s = _("Mouse");
     }
-    char *title = g_strdup_printf("%s [%c] %s", players, mode, s);
+    char *title = g_strdup_printf("%s%s[%c] %s", has_players ? players : "",
+                                  has_players ? " " : "", mode, s);
     g_free(players);
     fs_emu_menu_item_set_title(item, title);
     g_free(title);
