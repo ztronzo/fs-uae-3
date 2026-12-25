@@ -54,8 +54,6 @@ env:
 jobs:
   linux:
     name: Linux ${{ matrix.triplet }}
-    # (the amigalive-3.3 branch: only the Windows dist, for the tests)
-    if: github.ref != 'refs/heads/amigalive-3.3'
     strategy:
       fail-fast: false
       matrix:
@@ -253,8 +251,6 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.triplet }} on ${{ matrix.runner }}
-    # (the amigalive-3.3 branch: only the Windows dist, for the tests)
-    if: github.ref != 'refs/heads/amigalive-3.3'
     strategy:
       fail-fast: false
       matrix:
