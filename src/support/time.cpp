@@ -244,26 +244,38 @@ void uae_time_init(void)
 
 #ifdef FSUAE
 
+// The clock in deterministic mode (net play): starts at the same time for all
+// players, and moves with the emulated frames instead of the host's clock.
+// The start is a time every Amiga program accepts: 1994-01-01 12:00.
+
+#define DETERMINISTIC_START_TIME 757425600
+#define AMIGA_EPOCH 252460800
+
+static int64_t deterministic_usec;
+
+// Once for every emulated vertical blank.
+void uae_deterministic_time_vsync(double hz)
+{
+	// PAL and NTSC, rounded so that it is the same number on every computer.
+	int rate = (int) (hz + 0.5);
+	if (rate < 10 || rate > 200) {
+		rate = 50;
+	}
+	deterministic_usec += 1000000 / rate;
+}
+
+int64_t uae_deterministic_unix_time(void)
+{
+	return DETERMINISTIC_START_TIME + deterministic_usec / 1000000;
+}
+
 void uae_deterministic_amiga_time(int *days, int *mins, int *ticks)
 {
-	// FIXME: Would be nice if the netplay server could broadcast a suitable
-	// start time.
-	// FIXME: Also integrate this with battery clock emulation
-	// FIXME: This works quite well for PAL (ticks = 1/50 sec). Should tune for
-	// NTSC...
-
-	long t = vsync_counter;
-
-	int ticks_per_min = 50 * 60;
-	int ticks_per_day = 24 * 60 * ticks_per_min;
-
-	*days = t / ticks_per_day;
-	t -= *days * ticks_per_day;
-	*mins = t / ticks_per_min;
-	t -= *mins * ticks_per_min;
-	*ticks = t;
-	// Start at day one so time looks more valid for certain programs?
-	// *days += 1;
+	int t = (int) (uae_deterministic_unix_time() - AMIGA_EPOCH);
+	*days = t / (24 * 60 * 60);
+	t %= 24 * 60 * 60;
+	*mins = t / 60;
+	*ticks = (t % 60) * 50 + (int) (deterministic_usec % 1000000 / 20000);
 }
 
 #endif

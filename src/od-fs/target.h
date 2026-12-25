@@ -31,6 +31,8 @@ static inline int uae_deterministic_mode()
 }
 
 void uae_deterministic_amiga_time(int *days, int *mins, int *ticks);
+void uae_deterministic_time_vsync(double hz);
+int64_t uae_deterministic_unix_time(void);
 
 uint8_t *uae_get_render_buffer();
 

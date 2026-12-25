@@ -19,10 +19,9 @@ struct tm *uae_get_amiga_time() {
     //printf("uae_get_amiga_time\n");
 
     if (uae_deterministic_mode()) {
-        // FIXME: get synchronized clock here
-        time_t t = 0;
+        time_t t = uae_deterministic_unix_time();
 #ifdef DEBUG_SYNC
-        write_sync_log("uae_get_amiga_time: (fixed to %d)\n", 0);
+        write_sync_log("uae_get_amiga_time: %d\n", (int) t);
 #endif
         fs_gmtime_r(&t, &g_amiga_time);
     }

@@ -885,6 +885,9 @@ static void led_vsync (void)
 static void write_battclock (void);
 void CIA_vsync_prehandler (void)
 {
+#ifdef FSUAE
+	uae_deterministic_time_vsync(vblank_hz);
+#endif
 	if (heartbeat_cnt > 0)
 		heartbeat_cnt--;
 	if (rtc_delayed_write < 0) {
