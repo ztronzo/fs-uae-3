@@ -54,6 +54,11 @@ env:
 jobs:
   linux:
     name: Linux ${{ matrix.triplet }}
+    # (the amigalive-3.3 branch: only Windows, for the tests, unless the commit message has
+    # [all platforms] or it is a manual run)
+    if: >-
+      github.ref != 'refs/heads/amigalive-3.3' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.head_commit.message, '[all platforms]')
     strategy:
       fail-fast: false
       matrix:
@@ -251,6 +256,11 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.triplet }} on ${{ matrix.runner }}
+    # (the amigalive-3.3 branch: only Windows, for the tests, unless the commit message has
+    # [all platforms] or it is a manual run)
+    if: >-
+      github.ref != 'refs/heads/amigalive-3.3' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.head_commit.message, '[all platforms]')
     strategy:
       fail-fast: false
       matrix:
