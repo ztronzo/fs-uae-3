@@ -361,6 +361,28 @@ static int cd32_pad_enabled[NORMAL_JPORTS];
 static int parport_joystick_enabled;
 static int oleft[MAX_JPORTS], oright[MAX_JPORTS], otop[MAX_JPORTS], obot[MAX_JPORTS];
 static int horizclear[MAX_JPORTS], vertclear[MAX_JPORTS];
+#ifdef FSUAE
+/* The direction which was pressed last, for each axis. */
+static int horizlast[MAX_JPORTS], vertlast[MAX_JPORTS];
+
+/* A joystick cannot be pushed in opposite directions at once, but with two
+ * controls for the same port (a pad's stick and d-pad, keys, two players) they
+ * can both be active. The one pressed last counts, and the other one again
+ * when that is released. */
+static void only_one_direction (int *a, int *b, bool olda, bool oldb, int *last)
+{
+	if (*a && !olda)
+		*last = 1;
+	if (*b && !oldb)
+		*last = 2;
+	if (*a && *b) {
+		if (*last != 1)
+			*a = 0;
+		if (*last != 2)
+			*b = 0;
+	}
+}
+#endif
 static int relativecount[MAX_JPORTS][2];
 
 uae_u16 potgo_value;
@@ -4343,6 +4365,9 @@ static int handle_input_event (int nr, int state, int max, int autofire, bool ca
 		} else {
 
 			int left = oleft[joy], right = oright[joy], top = otop[joy], bot = obot[joy];
+#ifdef FSUAE
+			bool was_left = left, was_right = right, was_top = top, was_bot = bot;
+#endif
 			if (ie->type & 16) {
 				/* button to axis mapping */
 				if (ie->data & DIR_LEFT) {
@@ -4426,6 +4451,10 @@ static int handle_input_event (int nr, int state, int max, int autofire, bool ca
 					}
 				}
 			}
+#ifdef FSUAE
+			only_one_direction (&left, &right, was_left, was_right, &horizlast[joy]);
+			only_one_direction (&top, &bot, was_top, was_bot, &vertlast[joy]);
+#endif
 			mouse_deltanoreset[joy][0] = 1;
 			mouse_deltanoreset[joy][1] = 1;
 			joydir[joy] = 0;
@@ -6534,6 +6563,9 @@ static void resetinput (void)
 		oright[i] = 0;
 		otop[i] = 0;
 		obot[i] = 0;
+#ifdef FSUAE
+		horizlast[i] = vertlast[i] = 0;
+#endif
 		joybutton[i] = 0;
 		joydir[i] = 0;
 		mouse_deltanoreset[i][0] = 0;
@@ -8670,6 +8702,9 @@ uae_u8 *restore_inputstate (uae_u8 *src)
 		obot[i] = restore_u16 ();
 		oleft[i] = restore_u16 ();
 		oright[i] = restore_u16 ();
+#ifdef FSUAE
+		horizlast[i] = vertlast[i] = 0;
+#endif
 	}
 	for (int i = 0; i < NORMAL_JPORTS; i++) {
 		cd32_shifter[i] = restore_u16 ();
