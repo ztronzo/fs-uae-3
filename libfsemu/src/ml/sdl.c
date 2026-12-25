@@ -655,6 +655,10 @@ int fs_ml_video_create_window(const char *title)
     SDL_SetHint(SDL_HINT_GRAB_KEYBOARD,
                 g_fs_ml_keyboard_input_grab ? "1" : "0");
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
+#ifdef SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE
+    /* No SDL_QUIT in addition to SDL_WINDOWEVENT_CLOSE. */
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+#endif
 #ifdef WINDOWS
     SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, "1");
 #endif
@@ -905,8 +909,10 @@ int fs_ml_event_loop(void)
             if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
                 on_resize(event.window.data1, event.window.data2);
             } else if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
-                event.type = SDL_QUIT;
-                SDL_PushEvent(&event);
+                /* Only the X of the window. SDL_QUIT comes from the system
+                 * or another program, and quits without asking. */
+                fs_log("Received SDL_WINDOWEVENT_CLOSE\n");
+                fs_emu_request_quit();
             } else if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
                 if (g_grab_input_on_activate) {
                     fs_log("Window focus gained - grabbing input\n");

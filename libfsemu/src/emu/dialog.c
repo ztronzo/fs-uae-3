@@ -145,7 +145,8 @@ void fs_emu_dialog_handle_action(int action, int state) {
         //printf("..\n");
         dialog->result = DIALOG_RESULT_AFFIRMATIVE;
     }
-    else if (dialog->negative && action == ACTION_MENU_BACK) {
+    else if (dialog->negative && (action == ACTION_MENU_BACK ||
+                                  action == ACTION_MENU_ESCAPE)) {
         //printf("...\n");
         dialog->result = DIALOG_RESULT_NEGATIVE;
     }

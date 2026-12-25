@@ -100,10 +100,53 @@ static void select_next(void)
     }
 }
 
+static fs_emu_dialog *g_quit_dialog = NULL;
+static bool g_quit_requested = false;
+
+void fs_emu_request_quit(void)
+{
+    if (fs_config_get_boolean(OPTION_CONFIRM_QUIT) == 0) {
+        fs_emu_quit();
+        return;
+    }
+    fs_emu_acquire_gui_lock();
+    if (g_quit_dialog != NULL) {
+        /* Asked already, and the window was closed once more. */
+        fs_emu_release_gui_lock();
+        fs_log("quit requested again\n");
+        fs_emu_quit();
+        return;
+    }
+    fs_log("asking whether to quit\n");
+    g_quit_dialog = fs_emu_dialog_create(
+            _("Quit?"), _("Quit"), _("Continue"));
+    fs_emu_dialog_set_line(g_quit_dialog, 1, _("Enter / fire button: Quit"));
+    fs_emu_dialog_set_line(g_quit_dialog, 2, _("Escape: Continue"));
+    fs_emu_dialog_show(g_quit_dialog);
+    fs_emu_release_gui_lock();
+}
+
+/* After an action was sent to the current dialog. */
+static void check_quit_dialog(void)
+{
+    fs_emu_acquire_gui_lock();
+    int result = g_quit_dialog ? fs_emu_dialog_result(g_quit_dialog) : 0;
+    if (result) {
+        fs_emu_dialog_dismiss(g_quit_dialog);
+        fs_emu_dialog_destroy(g_quit_dialog);
+        g_quit_dialog = NULL;
+    }
+    fs_emu_release_gui_lock();
+    if (result == DIALOG_RESULT_AFFIRMATIVE) {
+        fs_emu_quit();
+    }
+}
+
 static int on_quit(fs_emu_menu_item* item, void **result_data)
 {
     fs_emu_log("on_quit selected from menu\n");
-    fs_emu_quit();
+    /* The dialog cannot be shown now, the gui lock is held. */
+    g_quit_requested = true;
     return FS_EMU_MENU_RESULT_NONE;
 }
 
@@ -267,6 +310,7 @@ void fs_emu_menu_function(int action, int state)
     if (dialog) {
         fs_emu_dialog_handle_action(action, state);
         fs_emu_release_gui_lock();
+        check_quit_dialog();
         return;
     }
 
@@ -399,6 +443,10 @@ void fs_emu_menu_function(int action, int state)
     }
     fs_emu_video_render_mutex_unlock();
     fs_emu_release_gui_lock();
+    if (g_quit_requested) {
+        g_quit_requested = false;
+        fs_emu_request_quit();
+    }
 }
 
 void fs_emu_menu_set_current(fs_emu_menu *menu)

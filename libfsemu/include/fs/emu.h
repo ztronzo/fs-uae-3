@@ -230,6 +230,8 @@ void fs_emu_pause(int pause);
 int fs_emu_is_paused();
 
 void fs_emu_quit();
+/* The user wants to quit: asks first (unless option confirm_quit is 0). */
+void fs_emu_request_quit(void);
 int fs_emu_thread_running(void);
 int fs_emu_is_quitting();
 
@@ -243,6 +245,9 @@ int fs_emu_wait_for_frame(int frame);
 // net play
 
 void fs_emu_netplay_say(const char *text);
+/* The Amiga's refresh rate now, for every frame: asks the server for its NTSC
+ * or PAL speed when it changes. The first one is what the server has. */
+void fs_emu_netplay_update_refresh_rate(double hz);
 void fs_emu_hud_add_chat_message(const char *text, const char *player);
 
 int fs_emu_netplay_enabled();
