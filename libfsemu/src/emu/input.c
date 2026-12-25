@@ -1894,70 +1894,80 @@ static int input_function(fs_ml_event *event)
     return process_input_event(event);
 }
 
+static void initialize_device_for_menu(int i)
+{
+    fs_ml_input_device device;
+    if (!fs_ml_input_device_get(i, &device)) {
+        return;
+    }
+    fs_log("%i %s\n", i, device.name);
+    input_config_item *config = NULL;
+    if (config == NULL) {
+        fs_log("[INPUT] Config name \"%s\"\n", device.name);
+        config = get_config_for_device(device.name, "menu");
+        if (config == NULL) {
+            fs_log("[INPUT] Did not find config for device "
+                   "\"%s\"\n", device.name);
+        }
+    }
+    if (config == NULL) {
+        char *config_name = joystick_config_name_long(&device);
+        config = get_config_for_device(config_name, "menu");
+        if (config == NULL) {
+            fs_log("[INPUT] Did not find menu config for device "
+                   "\"%s\"\n", config_name);
+        }
+        g_free(config_name);
+    }
+    if (config == NULL) {
+        char *config_name = joystick_config_name(device.name, 0);
+        config = get_config_for_device(config_name, "menu");
+        if (config == NULL) {
+            fs_log("[INPUT] Did not find menu config for device"
+                   "\"%s\"\n", config_name);
+        }
+        g_free(config_name);
+    }
+    if (config == NULL) {
+        config = get_config_for_guid(&device, "menu");
+    }
+    if (config == NULL) {
+        config = get_config_for_sdl_mapping(&device, "menu");
+    }
+    if (config != NULL) {
+        int start_index = 0;
+        int select_index = 0;
+        int action, index;
+        for (int j = 0; config[j].config_key != NULL; j++) {
+            if (map_joystick(i, config + j, g_menu_mapping,
+                    g_menu_action_table, &action, &index)) {
+                if (action == ACTION_MENU_START) {
+                    start_index = index;
+                } else if (action == ACTION_MENU_SELECT) {
+                    select_index = index;
+                }
+            }
+        }
+        if (start_index && select_index) {
+            /* Register menu button emulation. */
+            g_menu_action_corresponding[start_index] = select_index;
+            g_menu_action_corresponding[select_index] = start_index;
+        }
+        free_input_config_item_list(config);
+    }
+}
+
 static void initialize_devices_for_menu(void)
 {
     fs_log("[INPUT] Initializing devices for \"menu\"\n");
-    fs_ml_input_device device;
     for (int i = 0; i < FS_ML_INPUT_DEVICES_MAX; i++) {
-        if (!fs_ml_input_device_get(i, &device)) {
-            continue;
-        }
-        fs_log("%i %s\n", i, device.name);
-        input_config_item *config = NULL;
-        if (config == NULL) {
-            fs_log("[INPUT] Config name \"%s\"\n", device.name);
-            config = get_config_for_device(device.name, "menu");
-            if (config == NULL) {
-                fs_log("[INPUT] Did not find config for device "
-                       "\"%s\"\n", device.name);
-            }
-        }
-        if (config == NULL) {
-            char *config_name = joystick_config_name_long(&device);
-            config = get_config_for_device(config_name, "menu");
-            if (config == NULL) {
-                fs_log("[INPUT] Did not find menu config for device "
-                       "\"%s\"\n", config_name);
-            }
-            g_free(config_name);
-        }
-        if (config == NULL) {
-            char *config_name = joystick_config_name(device.name, 0);
-            config = get_config_for_device(config_name, "menu");
-            if (config == NULL) {
-                fs_log("[INPUT] Did not find menu config for device"
-                       "\"%s\"\n", config_name);
-            }
-            g_free(config_name);
-        }
-        if (config == NULL) {
-            config = get_config_for_guid(&device, "menu");
-        }
-        if (config == NULL) {
-            config = get_config_for_sdl_mapping(&device, "menu");
-        }
-        if (config != NULL) {
-            int start_index = 0;
-            int select_index = 0;
-            int action, index;
-            for (int j = 0; config[j].config_key != NULL; j++) {
-                if (map_joystick(i, config + j, g_menu_mapping,
-                        g_menu_action_table, &action, &index)) {
-                    if (action == ACTION_MENU_START) {
-                        start_index = index;
-                    } else if (action == ACTION_MENU_SELECT) {
-                        select_index = index;
-                    }
-                }
-            }
-            if (start_index && select_index) {
-                /* Register menu button emulation. */
-                g_menu_action_corresponding[start_index] = select_index;
-                g_menu_action_corresponding[select_index] = start_index;
-            }
-            free_input_config_item_list(config);
-        }
+        initialize_device_for_menu(i);
     }
+}
+
+void fs_emu_input_device_added(int index)
+{
+    initialize_device_for_menu(index);
 }
 
 void fs_emu_input_init_2(void)

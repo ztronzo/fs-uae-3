@@ -737,81 +737,69 @@ static int input_device_function(fs_emu_menu_item *menu_item,
     return FS_EMU_MENU_RESULT_BACK;
 }
 
-static int input_host_menu_function(fs_emu_menu_item *menu_item,
-        void **result_data) {
-    int port = fs_emu_menu_item_get_idata(menu_item);
-    char *str;
-    fs_emu_menu_item *item;
-    fs_emu_menu *menu = fs_emu_menu_new();
-    menu->idata = port;
+static fs_emu_menu_item *add_host_device_item(
+        fs_emu_menu *menu, const char *title, int device_index)
+{
+    fs_emu_menu_item *item = fs_emu_menu_item_new();
+    fs_emu_menu_append_item(menu, item);
+    fs_emu_menu_item_set_title(item, title);
+    fs_emu_menu_item_set_idata(item, (menu->idata << 8) | device_index);
+    fs_emu_menu_item_set_activate_function(item, input_device_function);
+    return item;
+}
 
-    item = fs_emu_menu_item_new();
+static void update_input_host_menu(fs_emu_menu *menu)
+{
+    /* Controllers may come and go while the menu is shown: make the list
+     * again, with the same device selected. */
+    int port = menu->idata;
+    int selected = -1;
+    if (menu->count > 0) {
+        selected = fs_emu_menu_item_get_idata(menu->items[menu->index]) & 0xff;
+    }
+    for (int i = 0; i < menu->count; i++) {
+        fs_unref(menu->items[i]);
+    }
+    menu->count = 0;
+    menu->index = 1;
+
+    fs_emu_menu_item *item = fs_emu_menu_item_new();
     fs_emu_menu_append_item(menu, item);
     /// TRANSLATORS: This is a menu entry and must not be too long
-    str = g_strdup_printf(_("Joystick Port %d Device"), port);
+    char *str = g_strdup_printf(_("Joystick Port %d Device"), port);
     fs_emu_menu_item_set_title(item, str);
     g_free(str);
     fs_emu_menu_item_set_type(item, FS_EMU_MENU_ITEM_TYPE_HEADING);
 
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, NO_HOST_DEVICE);
-    fs_emu_menu_item_set_idata(item, (port << 8) | 255);
-    fs_emu_menu_item_set_activate_function(item, input_device_function);
-    if (strcmp(g_fs_uae_input_ports[port].device, "") == 0) {
-        menu->index = 1;
-    }
-
-#if 0
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Mouse"));
-    fs_emu_menu_item_set_idata(item, (port << 8) | 254);
-    fs_emu_menu_item_set_activate_function(item, input_device_function);
-    if (strcmp(g_fs_uae_input_ports[port].device, "MOUSE") == 0) {
-        menu->index = 2;
-    }
-
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_append_item(menu, item);
-    fs_emu_menu_item_set_title(item, _("Keyboard"));
-    fs_emu_menu_item_set_idata(item, (port << 8) | 253);
-    fs_emu_menu_item_set_activate_function(item, input_device_function);
-    if (strcmp(g_fs_uae_input_ports[port].device,
-            "KEYBOARD") == 0) {
-        menu->index = 3;
-    }
-#endif
+    add_host_device_item(menu, NO_HOST_DEVICE, 255);
 
     fs_emu_input_device device;
     for (int i = 0; i < FS_ML_INPUT_DEVICES_MAX; i++) {
         if (!fs_ml_input_device_get(i, &device)) {
             continue;
         }
-        /*
-        if (strcmp(device.name, "KEYBOARD") == 0) {
-            continue;
-        }
-        */
-        if (strcmp(g_fs_uae_input_ports[port].device,
-                device.name) == 0) {
-            // menu->index = 4 + i;
-            menu->index = 2 + i;
-        }
-        item = fs_emu_menu_item_new();
-        fs_emu_menu_append_item(menu, item);
-        const char* s = device.name;
+        const char *s = device.name;
         if (strcmp(s, "KEYBOARD") == 0) {
             s = _("Keyboard");
         }
         else if (strcmp(s, "MOUSE") == 0) {
             s = _("Mouse");
         }
-        fs_emu_menu_item_set_title(item, s);
-        fs_emu_menu_item_set_idata(item, (port << 8) | i);
-        fs_emu_menu_item_set_activate_function(item, input_device_function);
+        item = add_host_device_item(menu, s, i);
+        fs_emu_menu_item_set_enabled(item, !device.disconnected);
+        if (selected == -1 ? strcmp(g_fs_uae_input_ports[port].device,
+                device.name) == 0 : selected == i) {
+            menu->index = menu->count - 1;
+        }
     }
+}
 
+static int input_host_menu_function(fs_emu_menu_item *menu_item,
+        void **result_data) {
+    fs_emu_menu *menu = fs_emu_menu_new();
+    menu->idata = fs_emu_menu_item_get_idata(menu_item);
+    fs_emu_menu_set_update_function(menu, update_input_host_menu);
+    update_input_host_menu(menu);
     *result_data = menu;
     return FS_EMU_MENU_RESULT_MENU;
 }

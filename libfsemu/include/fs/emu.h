@@ -185,6 +185,8 @@ int fs_emu_process_key_event(int key_code, int key_mod, int state);
 
 typedef fs_ml_input_device fs_emu_input_device;
 fs_emu_input_device *fs_emu_get_input_devices(int* count);
+/* A joystick was connected after startup. */
+void fs_emu_input_device_added(int index);
 //void fs_emu_register_input_devices_usage(int usage);
 
 //typedef void (*fs_emu_action_function)(int action, int state);

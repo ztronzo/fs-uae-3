@@ -311,6 +311,8 @@ typedef struct fs_ml_input_device {
     char *guid;
     /* SDL's game controller mapping for the joystick, or NULL. */
     char *sdl_mapping;
+    /* A joystick which was unplugged, and may come back. */
+    bool disconnected;
 } fs_ml_input_device;
 
 int fs_ml_input_device_count();

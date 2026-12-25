@@ -34,8 +34,7 @@ int fs_ml_first_mouse_index(void)
 /* maps SDL joystick indices to fs_ml indices */
 SDL_JoystickID g_fs_ml_sdl_joystick_index_map[MAX_SDL_JOYSTICK_IDS];
 
-/* The joysticks found at startup, by fs_ml index. When one is unplugged and
- * comes back, it gets a new SDL instance ID, but keeps its fs_ml index, so
+/* The joysticks, by fs_ml index. When one is unplugged and comes back, it gets a new SDL instance ID, but keeps its fs_ml index, so
  * the port it is in and its mappings still apply. */
 typedef struct {
     SDL_Joystick *joystick;  /* NULL while it is disconnected */
@@ -46,6 +45,10 @@ typedef struct {
 } joystick_state;
 
 static joystick_state g_joysticks[FS_ML_INPUT_DEVICES_MAX];
+
+/* The input tables in emu/input.c have room for 64 devices, where the
+ * keyboard occupies 15 extra. */
+#define MAX_JOYSTICK_DEVICE_INDEX (FS_ML_INPUT_DEVICES_MAX - 15)
 
 #define CURSOR_MODE_ON 1
 #define CURSOR_MODE_OFF 0
@@ -239,6 +242,86 @@ GList *fs_ml_input_list_custom_keyboards(void)
     return list;
 }
 
+/* Opens SDL joystick device_index and makes it fs_ml device k. */
+static bool add_joystick(int device_index, int k)
+{
+    if (k >= MAX_JOYSTICK_DEVICE_INDEX) {
+        fs_log("[INPUT] WARNING: Reached max num devices\n");
+        return false;
+    }
+
+    char guid_str[33];
+    SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(device_index);
+    SDL_JoystickGetGUIDString(guid, guid_str, 33);
+    guid_str[32] = '\0';
+    fs_log("[INPUT] SDL_JoystickGetDeviceGUID(%d) = %s\n",
+           device_index, guid_str);
+    if (fs_ml_check_joystick_blacklist_by_guid(guid_str)) {
+        fs_log("[INPUT] Blacklisted joystick, not opening!\n");
+        return false;
+    }
+
+    SDL_Joystick *joystick = SDL_JoystickOpen(device_index);
+    fs_log("[INPUT] SDL_JoystickOpen(%d)\n", device_index);
+    if (joystick == NULL) {
+        fs_log("[INPUT] Could not open joystick: %s\n", SDL_GetError());
+        return false;
+    }
+    SDL_JoystickID instance_id = SDL_JoystickInstanceID(joystick);
+    fs_log("[INPUT] Joystick instance ID = %d\n", instance_id);
+    if (instance_id < 0 || instance_id >= MAX_SDL_JOYSTICK_IDS) {
+        fs_log("[INPUT] SDL_JoystickID > %d\n", MAX_SDL_JOYSTICK_IDS);
+        fs_log("[INPUT] Closing joystick\n");
+        SDL_JoystickClose(joystick);
+        return false;
+    }
+
+    fs_ml_input_device *device = &g_fs_ml_input_devices[k];
+    device->guid = g_strdup(guid_str);
+    char *mapping = SDL_GameControllerMappingForDeviceIndex(device_index);
+    if (mapping) {
+        fs_log("[INPUT] SDL mapping: %s\n", mapping);
+        device->sdl_mapping = g_strdup(mapping);
+        SDL_free(mapping);
+    }
+
+    const char *sdl_name = SDL_JoystickName(joystick);
+    char *name = fs_ml_input_fix_joystick_name(sdl_name ? sdl_name : "", 1);
+    /* fs_ml_input_unique_device_name either returns name, or frees it
+     * and return another name, so name must be malloced and owned by
+     * caller. */
+    name = fs_ml_input_unique_device_name(name);
+
+    device->type = FS_ML_JOYSTICK;
+    device->index = k;
+    static int joystick_number = 0;
+    joystick_number += 1;
+    if (joystick_number == 1) {
+        device->alias = g_strdup("JOYSTICK");
+    } else {
+        device->alias = g_strdup_printf("JOYSTICK #%d", joystick_number);
+    }
+    device->hats = SDL_JoystickNumHats(joystick);
+    device->buttons = SDL_JoystickNumButtons(joystick);
+    device->axes = SDL_JoystickNumAxes(joystick);
+    device->balls = SDL_JoystickNumBalls(joystick);
+    /* Last, a device without a name does not exist. */
+    device->name = name;
+
+    fs_log("[INPUT] Joystick device #%02d found: %s\n",
+           joystick_number, name);
+    fs_log("[INPUT] %d buttons %d hats %d axes %d balls\n",
+           device->buttons, device->hats, device->axes, device->balls);
+
+    g_fs_ml_sdl_joystick_index_map[instance_id] = k;
+    g_joysticks[k].joystick = joystick;
+    g_joysticks[k].instance_id = instance_id;
+    g_joysticks[k].guid = guid;
+    g_joysticks[k].path = g_strdup(joystick_path(device_index));
+    g_joysticks[k].known = true;
+    return true;
+}
+
 static void report_mappings(int count, const char *name,
                             void (*report)(const char *))
 {
@@ -359,84 +442,9 @@ void fs_ml_input_init()
         fs_log("[INPUT] WARNING: Joystick module not initialized\n");
     }
     for (int i = 0; i < num_joysticks; i++) {
-        if (k == FS_ML_INPUT_DEVICES_MAX) {
-            fs_log("[INPUT] WARNING: Reached max num devices\n");
-            break;
+        if (add_joystick(i, k)) {
+            k += 1;
         }
-
-        char guid_str[33];
-        SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(i);
-        SDL_JoystickGetGUIDString(guid, guid_str, 33);
-        guid_str[32] = '\0';
-        fs_log("[INPUT] SDL_JoystickGetDeviceGUID(%d) = %s\n", i, guid_str);
-        if (fs_ml_check_joystick_blacklist_by_guid(guid_str)) {
-            fs_log("[INPUT] Blacklisted joystick, not opening!\n");
-            continue;
-        }
-
-        g_fs_ml_input_devices[k].guid = g_strdup(guid_str);
-
-        char *mapping = SDL_GameControllerMappingForDeviceIndex(i);
-        if (mapping) {
-            fs_log("[INPUT] SDL mapping: %s\n", mapping);
-            g_fs_ml_input_devices[k].sdl_mapping = g_strdup(mapping);
-            SDL_free(mapping);
-        }
-
-        SDL_Joystick *joystick = SDL_JoystickOpen(i);
-        fs_log("[INPUT] SDL_JoystickOpen(%d)\n", i);
-
-#ifdef USE_SDL2
-        char *name = fs_ml_input_fix_joystick_name(
-            SDL_JoystickName(joystick), 1);
-#else
-        char *name = fs_ml_input_fix_joystick_name(
-            SDL_JoystickName(i), 1);
-#endif
-
-        /* fs_ml_input_unique_device_name either returns name, or frees it
-         * and return another name, so name must be malloced and owned by
-         * caller. */
-        name = fs_ml_input_unique_device_name(name);
-
-        g_fs_ml_input_devices[k].type = FS_ML_JOYSTICK;
-        g_fs_ml_input_devices[k].index = k;
-        g_fs_ml_input_devices[k].name = name;
-        if (i == 0) {
-            g_fs_ml_input_devices[k].alias = g_strdup("JOYSTICK");
-        } else {
-            g_fs_ml_input_devices[k].alias = g_strdup_printf("JOYSTICK #%d",
-                                                             i + 1);
-        }
-
-        g_fs_ml_input_devices[k].hats = SDL_JoystickNumHats(joystick);
-        g_fs_ml_input_devices[k].buttons = SDL_JoystickNumButtons(joystick);
-        g_fs_ml_input_devices[k].axes = SDL_JoystickNumAxes(joystick);
-        g_fs_ml_input_devices[k].balls = SDL_JoystickNumBalls(joystick);
-
-        fs_log("[INPUT] Joystick device #%02d found: %s\n", i + 1, name);
-        fs_log("[INPUT] %d buttons %d hats %d axes %d balls\n",
-               g_fs_ml_input_devices[k].buttons,
-               g_fs_ml_input_devices[k].hats,
-               g_fs_ml_input_devices[k].axes,
-               g_fs_ml_input_devices[k].balls);
-
-        SDL_JoystickID instance_id = SDL_JoystickInstanceID(joystick);
-        fs_log("[INPUT] Joystick instance ID = %d\n", instance_id);
-        if (instance_id >= MAX_SDL_JOYSTICK_IDS) {
-            fs_log("[INPUT] SDL_JoystickID > %d\n", MAX_SDL_JOYSTICK_IDS);
-            fs_log("[INPUT] Closing joystick\n");
-            SDL_JoystickClose(joystick);
-            continue;
-        }
-
-        g_fs_ml_sdl_joystick_index_map[instance_id] = k;
-        g_joysticks[k].joystick = joystick;
-        g_joysticks[k].instance_id = instance_id;
-        g_joysticks[k].guid = guid;
-        g_joysticks[k].path = g_strdup(joystick_path(i));
-        g_joysticks[k].known = true;
-        k += 1;
     }
 
     g_fs_ml_input_device_count = k;
@@ -457,6 +465,8 @@ void fs_ml_input_joystick_removed(SDL_JoystickID instance_id)
                instance_id, k);
         SDL_JoystickClose(g_joysticks[k].joystick);
         g_joysticks[k].joystick = NULL;
+        g_fs_ml_input_devices[k].disconnected = true;
+        fs_emu_menu_update_current();
         fs_emu_warning(_("Controller disconnected: %s"),
                        g_fs_ml_input_devices[k].name);
         return;
@@ -499,8 +509,15 @@ void fs_ml_input_joystick_added(int device_index)
         }
     }
     if (found == -1) {
-        fs_log("[INPUT] New joystick (instance ID %d) is not used until "
-               "the next start\n", instance_id);
+        /* A new one: it can be selected for a port in the menu. */
+        int k = g_fs_ml_input_device_count;
+        if (add_joystick(device_index, k)) {
+            g_fs_ml_input_device_count = k + 1;
+            fs_emu_input_device_added(k);
+            fs_emu_menu_update_current();
+            fs_emu_warning(_("Controller connected: %s"),
+                           g_fs_ml_input_devices[k].name);
+        }
         return;
     }
     if (instance_id >= MAX_SDL_JOYSTICK_IDS) {
@@ -518,6 +535,8 @@ void fs_ml_input_joystick_added(int device_index)
     g_free(g_joysticks[found].path);
     g_joysticks[found].path = g_strdup(path);
     g_fs_ml_sdl_joystick_index_map[instance_id] = found;
+    g_fs_ml_input_devices[found].disconnected = false;
+    fs_emu_menu_update_current();
     fs_log("[INPUT] Joystick reconnected with instance ID %d (device %d)\n",
            instance_id, found);
     fs_emu_warning(_("Controller reconnected: %s"),
