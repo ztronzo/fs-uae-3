@@ -9,10 +9,12 @@ title: Mouse
 
 ## Mouse wheel
 
-Input actions can be assigned to the mouse wheel, for example:
+Input actions can be assigned to the wheel of the mouse in a port, for example:
 
-    mouse_wheel_up = action_joy_1_2nd_button
-    mouse_wheel_down = action_key_space
+    joystick_port_0_mouse_wheel_up = action_joy_0_3rd_button
+    joystick_port_0_mouse_wheel_down = action_key_space
+
+This works for all ports (`joystick_port_1_mouse_wheel_up` and so on).
 
 ## Multiple mice
 

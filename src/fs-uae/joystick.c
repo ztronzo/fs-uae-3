@@ -382,6 +382,9 @@ void fs_uae_reconfigure_input_ports_host()
         fs_uae_input_port *port = g_fs_uae_input_ports + i;
 
         fs_log("configuring joystick port %d\n", i);
+        if (port->mode != AMIGA_JOYPORT_NONE) {
+            fs_emu_configure_mouse_wheel(port->device, i);
+        }
         if (port->mode == AMIGA_JOYPORT_NONE) {
             fs_log("* nothing in port\n");
             fs_log("* FIXME\n");
@@ -429,6 +432,7 @@ void fs_uae_reconfigure_input_ports_host()
         if (mouse_mapped_to_port == -1 && (port0->mode == AMIGA_JOYPORT_DJOY || port0->mode == AMIGA_JOYPORT_CD32JOY)) {
             fs_log("additionally mapping mouse to port 0\n");
             map_mouse("mouse", 0);
+            fs_emu_configure_mouse_wheel("mouse", 0);
         }
     }
 

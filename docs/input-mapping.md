@@ -129,6 +129,11 @@ In FS-UAE 3.1.59 and higher, you can also do input mapping and match by the devi
 
 This example was for joystick_port_1, but you can do the same for all ports (joystick_port_1, joystick_port_0, joystick_port_2 and joystick_port_3).
 
+When a mouse is inserted in the port, its wheel can be mapped (FS-UAE 3.3.0 and higher):
+
+- `joystick_port_0_mouse_wheel_up`
+- `joystick_port_0_mouse_wheel_down`
+
 ## Matching a joystick device
 
 To match a specific joystick device, you can either (as in the above examples) match joystick by number:

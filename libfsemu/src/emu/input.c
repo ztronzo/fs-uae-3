@@ -734,12 +734,9 @@ static void map_custom_joystick_actions()
     }
 }
 
-static void initialize_wheel_actions(void);
-
 void fs_emu_map_custom_actions() {
     map_custom_keyboard_actions();
     map_custom_joystick_actions();
-    initialize_wheel_actions();
 }
 
 void fs_emu_set_actions(fs_emu_action *actions)
@@ -827,8 +824,11 @@ void fs_emu_set_actions(fs_emu_action *actions)
     }
 }
 
+static void reset_wheel_mapping(void);
+
 void fs_emu_reset_input_mapping()
 {
+    reset_wheel_mapping();
     memset(g_input_action_table, 0, INPUT_ACTION_TABLE_SIZE_BYTES);
     int count;
     fs_ml_input_device *devices = fs_ml_get_input_devices(&count);
@@ -1790,60 +1790,80 @@ static void adjust_mouse_movement(int mouse, int axis, int *movement) {
     *movement = v;
 }
 
-/* Options mouse_wheel_up and mouse_wheel_down: any action. A wheel does not
- * send a release, so a notch presses the action for a few frames, and the
- * next notch waits until the Amiga has seen the release too. */
+/* Options joystick_port_N_mouse_wheel_up and _down: any action, for the mouse
+ * in port N. A wheel does not send a release, so a notch presses the action
+ * for a few frames, and the next notch waits until the Amiga has seen the
+ * release too. */
 
+#define WHEEL_PORTS 8
 #define WHEEL_PRESS_TIME 60000
 #define WHEEL_PAUSE_TIME 45000
 #define WHEEL_MAX_PENDING 3
 
 typedef struct {
+    int device;
     int action;
     int pending;
-    bool pressed;
+    /* The action to release, also when the port has changed meanwhile. */
+    int pressed;
     int64_t next_time;
+    bool warned;
 } wheel_direction;
 
-static wheel_direction g_wheel[2];
+static wheel_direction g_wheel[WHEEL_PORTS][2];
 
-static void initialize_wheel_actions(void)
+static void reset_wheel_mapping(void)
 {
-    /* The mappings are made again every time a port changes. */
-    static bool initialized = false;
-    if (initialized) {
-        return;
-    }
-    initialized = true;
-    const char *keys[2] = { OPTION_MOUSE_WHEEL_UP, OPTION_MOUSE_WHEEL_DOWN };
-    for (int i = 0; i < 2; i++) {
-        const char *value = fs_config_get_const_string(keys[i]);
-        if (value == NULL || value[0] == '\0') {
-            continue;
-        }
-        int action = fs_emu_input_action_from_string(value);
-        if (action > 0) {
-            g_wheel[i].action = action;
-        } else {
-            fs_emu_warning(_("Unknown action: %s"), value);
+    for (int port = 0; port < WHEEL_PORTS; port++) {
+        for (int i = 0; i < 2; i++) {
+            g_wheel[port][i].action = 0;
+            g_wheel[port][i].pending = 0;
         }
     }
 }
 
-static void add_wheel_notch(int direction)
+void fs_emu_configure_mouse_wheel(const char *name, int port)
 {
-    /* Turned the other way: forget what is left. */
-    g_wheel[1 - direction].pending = 0;
-    if (g_wheel[direction].pending < WHEEL_MAX_PENDING) {
-        g_wheel[direction].pending += 1;
+    fs_ml_input_device device;
+    int index = -1;
+    for (int i = 0; i < FS_ML_INPUT_DEVICES_MAX; i++) {
+        if (fs_ml_input_device_get(i, &device) &&
+                device.type == FS_ML_MOUSE && device.name != NULL &&
+                (g_ascii_strcasecmp(device.name, name) == 0 ||
+                 g_ascii_strcasecmp(device.alias, name) == 0)) {
+            index = device.index;
+            break;
+        }
+    }
+    if (index < 0 || port < 0 || port >= WHEEL_PORTS) {
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        wheel_direction *wheel = &g_wheel[port][i];
+        char *key = g_strdup_printf("joystick_port_%d_mouse_wheel_%s", port,
+                                    i == 0 ? "up" : "down");
+        const char *value = fs_config_get_const_string(key);
+        if (value != NULL && value[0] != '\0') {
+            int action = fs_emu_input_action_from_string(value);
+            if (action > 0) {
+                fs_log("[INPUT] %s = %s (mouse: %s)\n", key, value, name);
+                wheel->device = index;
+                wheel->action = action;
+            } else if (!wheel->warned) {
+                /* The mappings are made again every time a port changes. */
+                wheel->warned = true;
+                fs_emu_warning(_("Unknown action: %s"), value);
+            }
+        }
+        g_free(key);
     }
 }
 
 void fs_emu_input_update_wheel(void)
 {
     int64_t now = 0;
-    for (int i = 0; i < 2; i++) {
-        wheel_direction *wheel = &g_wheel[i];
+    for (int i = 0; i < WHEEL_PORTS * 2; i++) {
+        wheel_direction *wheel = &g_wheel[i / 2][i % 2];
         if (!wheel->pressed && wheel->pending == 0) {
             continue;
         }
@@ -1854,14 +1874,15 @@ void fs_emu_input_update_wheel(void)
             continue;
         }
         if (wheel->pressed) {
-            wheel->pressed = false;
+            int action = wheel->pressed;
+            wheel->pressed = 0;
             wheel->next_time = now + WHEEL_PAUSE_TIME;
-            if (!action_is_still_held(-1, wheel->action, 0)) {
-                queue_input_event_with_state(wheel->action, 0);
+            if (!action_is_still_held(-1, action, 0)) {
+                queue_input_event_with_state(action, 0);
             }
         } else {
             wheel->pending -= 1;
-            wheel->pressed = true;
+            wheel->pressed = wheel->action;
             wheel->next_time = now + WHEEL_PRESS_TIME;
             queue_input_event_with_state(wheel->action, 1);
         }
@@ -1879,23 +1900,30 @@ static bool handle_wheel(fs_ml_event *event)
     } else {
         return false;
     }
-    /* A specific mouse sends its own events in addition to these. */
-    bool first = event->button.device == fs_ml_first_mouse_index();
     if (fs_emu_menu_or_dialog_is_active()) {
-        if (first && fs_emu_menu_mode() && event->button.state) {
+        /* A specific mouse sends its own events in addition to these. */
+        if (event->button.device == fs_ml_first_mouse_index() &&
+                fs_emu_menu_mode() && event->button.state) {
             int action = direction ? ACTION_MENU_DOWN : ACTION_MENU_UP;
             fs_emu_menu_function(action, 1);
             fs_emu_menu_function(action, 0);
         }
         return true;
     }
-    if (g_wheel[direction].action == 0) {
-        return false;
+    bool used = false;
+    for (int port = 0; port < WHEEL_PORTS; port++) {
+        wheel_direction *wheel = &g_wheel[port][direction];
+        if (wheel->action == 0 || wheel->device != event->button.device) {
+            continue;
+        }
+        used = true;
+        /* Turned the other way: forget what is left. */
+        g_wheel[port][1 - direction].pending = 0;
+        if (event->button.state && wheel->pending < WHEEL_MAX_PENDING) {
+            wheel->pending += 1;
+        }
     }
-    if (first && event->button.state) {
-        add_wheel_notch(direction);
-    }
-    return true;
+    return used;
 }
 
 #include <fs/emu/hacks.h>

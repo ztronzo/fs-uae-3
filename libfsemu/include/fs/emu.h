@@ -200,6 +200,10 @@ int fs_emu_configure_joystick(
 void fs_emu_configure_mouse(const char *name, int horiz, int vert, int left,
         int middle, int right, int wheel_axis);
 
+/* The options joystick_port_N_mouse_wheel_up and _down, when the device in
+ * the port is a mouse. */
+void fs_emu_configure_mouse_wheel(const char *name, int port);
+
 
 typedef int (*fs_emu_checksum_function)(void);
 void fs_emu_set_state_check_function(fs_emu_checksum_function function);
