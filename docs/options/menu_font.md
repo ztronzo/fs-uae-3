@@ -1,14 +1,18 @@
 Summary: Menu and Chat Font
 Type: String
 Default:
-Example: fixedsys-outline
+Example: topaz-outline
 Since: 3.3.0
 
 The font for the menu (F12), the messages on the screen and the chat in net
 play. Included fonts:
 
+* topaz (the font of the Amiga)
+* topaz-outline
 * fixedsys
-* fixedsys-outline (easier to read on top of a bright picture)
+* fixedsys-outline
+
+The ones with an outline are easier to read on top of a bright picture.
 
 This can also be the path to a PNG image with a font in the same layout as
 share/fs-uae/menu_font.png: RGBA, with the first 256 Unicode characters. Every

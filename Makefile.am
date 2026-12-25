@@ -1310,6 +1310,7 @@ EXTRA_DIST = $(TESTS) $(EXTRA_TESTS) \
 	licenses/libpng.txt \
 	licenses/libstdc++.txt \
 	licenses/lua.txt \
+	licenses/topaz.txt \
 	licenses/zlib.txt \
 	po \
 	slirp/CHANGELOG.md \

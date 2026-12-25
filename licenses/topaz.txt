@@ -1,0 +1,11 @@
+The menu fonts share/fs-uae/menu_fonts/topaz.png and topaz-outline.png were
+made from Topaz_a1200_v1.0.raw in Multi Platform Amiga Fonts v1.02 by
+dMG/t!s^dS! (TrueSchool Ascii):
+
+https://github.com/rewtnull/amigafonts
+
+These fonts are released under the GNU General Public License with the font
+exception (GPL-FE): http://www.gnu.org/licenses/gpl-faq.html#FontException
+
+Its README says: "Topaz is (C) AmigaInc. ttf, fon, eot, raw & psf v1/v2
+versions of Topaz are (C) dMG/t!s^dS!"
