@@ -54,6 +54,9 @@ extern int g_fs_ml_first_mouse_index;
 #ifdef USE_SDL2
 #include <SDL.h>
 extern SDL_JoystickID g_fs_ml_sdl_joystick_index_map[MAX_SDL_JOYSTICK_IDS];
+
+void fs_ml_input_joystick_added(int device_index);
+void fs_ml_input_joystick_removed(SDL_JoystickID instance_id);
 #endif
 
 extern int g_fs_ml_running;

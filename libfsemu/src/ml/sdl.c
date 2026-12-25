@@ -1034,6 +1034,12 @@ int fs_ml_event_loop(void)
             new_event->key.keysym.mod = event.key.keysym.mod;
             new_event->key.state = event.key.state;
         }
+        else if (event.type == SDL_JOYDEVICEADDED) {
+            fs_ml_input_joystick_added(event.jdevice.which);
+        }
+        else if (event.type == SDL_JOYDEVICEREMOVED) {
+            fs_ml_input_joystick_removed(event.jdevice.which);
+        }
         else if (event.type == SDL_JOYBUTTONDOWN) {
             if (g_fs_log_input) {
                 fs_log("SDL_JOYBUTTONDOWN which %d button %d state %d\n",
