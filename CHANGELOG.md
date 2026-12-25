@@ -14,6 +14,10 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - All joystick ports and drives in use are in the main menu, only the disabled ones are under More.
 - Asks before quitting when the window is closed, or with the X in the menu. Option confirm_quit.
 - Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc.
+- Net play: the menu shows which player has a controller in a port.
+- Net play / deterministic mode: the battery-backed clock runs, from 1994-01-01 12:00, instead of standing still in 1970.
+- A joystick port never gets left and right, or up and down, at the same time.
+- Two buttons with the same action: releasing one of them does not end it while the other one is held.
 - Option menu_font, for the font of the menu, the messages on the screen and the net play chat: topaz, topaz-outline, fixedsys, fixedsys-outline or the path to a PNG image.
 - The menu scrolls when it has more items than fit, and has a tighter item spacing.
 - Allow autoswitching between mouse and cd32 mode for joystick port 1 also.

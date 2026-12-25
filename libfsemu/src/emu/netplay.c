@@ -170,7 +170,6 @@ const char *fs_emu_get_netplay_tag(int player) {
         player = g_fs_emu_netplay_player;
     }
     if (player >= 0 && player < MAX_PLAYERS) {
-        printf("%d ---- %s\n", player, g_fs_emu_players[player].tag);
         return g_fs_emu_players[player].tag;
     }
     return "PLY";
@@ -562,6 +561,81 @@ static void check_rate_confirmation(const char *text)
     fs_mutex_unlock(g_rate_mutex);
 }
 
+/* The ports a player has a controller in are only known to that player. They
+ * are told to the others with a text message ("!ports 1 3"), which the server
+ * passes on like chat, and which is not shown. */
+
+#define PORTS_MESSAGE "!ports"
+#define PORTS_MIN_TIME (1 * 1000000)
+
+static volatile unsigned int g_player_ports[MAX_PLAYERS];
+
+void fs_emu_netplay_update_ports(unsigned int ports)
+{
+    static unsigned int last_ports = 0;
+    static int64_t last_time = 0;
+
+    int player = g_fs_emu_netplay_player;
+    if (ports == last_ports || !fs_emu_netplay_connected() ||
+            player < 0 || player >= MAX_PLAYERS) {
+        return;
+    }
+    int64_t now = fs_emu_monotonic_time();
+    if (last_time != 0 && now - last_time < PORTS_MIN_TIME) {
+        return;
+    }
+    last_time = now;
+    last_ports = ports;
+    g_player_ports[player] = ports;
+
+    GString *text = g_string_new(PORTS_MESSAGE);
+    for (int i = 0; i < 32; i++) {
+        if (ports & (1u << i)) {
+            g_string_append_printf(text, " %d", i);
+        }
+    }
+    fs_emu_send_netplay_message(text->str);
+    g_string_free(text, TRUE);
+    fs_emu_menu_update_current();
+}
+
+static bool process_ports_message(const char *text, int from_player)
+{
+    size_t len = strlen(PORTS_MESSAGE);
+    if (strncmp(text, PORTS_MESSAGE, len) != 0 ||
+            (text[len] != '\0' && text[len] != ' ')) {
+        return false;
+    }
+    if (from_player >= 0 && from_player < MAX_PLAYERS) {
+        unsigned int ports = 0;
+        const char *p = text + len;
+        while (*p) {
+            if (*p >= '0' && *p <= '9') {
+                int port = *p - '0';
+                ports |= 1u << port;
+            }
+            p++;
+        }
+        g_player_ports[from_player] = ports;
+        fs_emu_menu_update_current();
+    }
+    return true;
+}
+
+char *fs_emu_netplay_port_players(int port)
+{
+    GString *text = g_string_new("");
+    if (fs_emu_netplay_connected()) {
+        for (int i = 0; i < MAX_PLAYERS; i++) {
+            if (g_player_ports[i] & (1u << port)) {
+                g_string_append_printf(text, "%s%s", text->len ? "+" : "",
+                                       g_fs_emu_players[i].tag);
+            }
+        }
+    }
+    return g_string_free(text, FALSE);
+}
+
 static void process_text_message(const char *text, int from_player) {
     //printf("process message from player %d -- self = %d\n",
     //        from_player, g_fs_emu_netplay_player);
@@ -576,6 +650,15 @@ static void process_text_message(const char *text, int from_player) {
     g_free(line);
     */
 
+    if (process_ports_message(text, from_player)) {
+        return;
+    }
+    if (strcmp(text, "CLIENT DISCONNECTED") == 0 &&
+            from_player >= 0 && from_player < MAX_PLAYERS) {
+        /* From the server. */
+        g_player_ports[from_player] = 0;
+        fs_emu_menu_update_current();
+    }
     fs_emu_hud_add_chat_message(text, fs_emu_get_netplay_tag(from_player));
 }
 

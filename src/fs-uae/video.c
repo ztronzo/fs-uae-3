@@ -696,6 +696,14 @@ static void display_screen()
         fs_emu_set_video_frame_rate(g_last_refresh_rate);
 #ifdef WITH_NETPLAY
         fs_emu_netplay_update_refresh_rate(g_last_refresh_rate);
+        unsigned int ports = 0;
+        for (int i = 0; i < FS_UAE_NUM_INPUT_PORTS; i++) {
+            if (g_fs_uae_input_ports[i].mode != AMIGA_JOYPORT_NONE &&
+                    g_fs_uae_input_ports[i].device[0] != '\0') {
+                ports |= 1u << i;
+            }
+        }
+        fs_emu_netplay_update_ports(ports);
 #endif
     }
 

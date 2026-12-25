@@ -248,6 +248,11 @@ void fs_emu_netplay_say(const char *text);
 /* The Amiga's refresh rate now, for every frame: asks the server for its NTSC
  * or PAL speed when it changes. The first one is what the server has. */
 void fs_emu_netplay_update_refresh_rate(double hz);
+/* The ports with one of this computer's controllers (one bit for each), for
+ * every frame: the other players are told when it changes. */
+void fs_emu_netplay_update_ports(unsigned int ports);
+/* The tags of the players with a controller in a port, "" when nobody. */
+char *fs_emu_netplay_port_players(int port);
 void fs_emu_hud_add_chat_message(const char *text, const char *player);
 
 int fs_emu_netplay_enabled();
