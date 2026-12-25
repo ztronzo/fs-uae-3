@@ -25,6 +25,9 @@ fs_emu_font *fs_emu_font_new_from_data(char *data, int size);
 
 int fs_emu_font_render(fs_emu_font *font, const char *text, float x, float y,
         float r, float g, float b, float alpha);
+int fs_emu_font_render_clipped(fs_emu_font *font, const char *text,
+        float x, float y, float r, float g, float b, float alpha,
+        float clip_left);
 int fs_emu_font_render_with_outline(fs_emu_font *font, const char *text,
         float x, float y, float r, float g, float b, float alpha,
         float o_r, float o_g, float o_b, float o_a, float o_w);

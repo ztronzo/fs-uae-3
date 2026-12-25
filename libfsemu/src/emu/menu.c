@@ -10,6 +10,7 @@
 
 #include "menu.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -484,6 +485,10 @@ void fs_emu_menu_init_opengl()
 #define SIDEBAR_END_Y     16
 /* Items to keep visible after (and before) the selected one. */
 #define SCROLL_MARGIN     3
+/* Seconds before a long title slides, and pixels per second. */
+#define TITLE_SLIDE_WAIT  1.0
+#define TITLE_SLIDE_SPEED 130.0
+#define TITLE_RIGHT_MARGIN 24
 
 /* How far below the item before it an item is. */
 static int item_distance(fs_emu_menu *menu, int index)
@@ -518,6 +523,52 @@ static void update_scroll(fs_emu_menu *menu)
     menu->scroll = MAX(menu->scroll, last_offset - height);
     menu->scroll = MIN(menu->scroll, first_offset);
     menu->scroll = MIN(menu->scroll, MAX(0, offset - height));
+}
+
+/* A title which is too long for the sidebar slides to its end and back while
+ * it is selected. Returns how far it is moved to the left now. */
+static float selected_title_offset(fs_emu_menu *menu, int text_left)
+{
+    static fs_emu_menu *last_menu = NULL;
+    static int last_index = -1;
+    static char *last_title = NULL;
+    static int64_t start_time = 0;
+
+    const char *title = menu->items[menu->index]->title;
+    if (title == NULL) {
+        return 0.0;
+    }
+    int64_t now = fs_get_monotonic_time();
+    if (menu != last_menu || menu->index != last_index ||
+            last_title == NULL || strcmp(title, last_title) != 0) {
+        last_menu = menu;
+        last_index = menu->index;
+        g_free(last_title);
+        last_title = g_strdup(title);
+        start_time = now;
+    }
+
+    int width = 0;
+    fs_emu_font_measure(g_font_menu, title, &width, NULL);
+    int distance = text_left + width + TITLE_RIGHT_MARGIN - 1920;
+    if (distance <= 0) {
+        return 0.0;
+    }
+    double slide = MAX(0.5, (double) distance / TITLE_SLIDE_SPEED);
+    double t = fmod((now - start_time) / 1000000.0,
+                    2 * (TITLE_SLIDE_WAIT + slide));
+    double position;
+    if (t < TITLE_SLIDE_WAIT) {
+        position = 0.0;
+    } else if (t < TITLE_SLIDE_WAIT + slide) {
+        position = (t - TITLE_SLIDE_WAIT) / slide;
+    } else if (t < 2 * TITLE_SLIDE_WAIT + slide) {
+        position = 1.0;
+    } else {
+        position = 1.0 - (t - 2 * TITLE_SLIDE_WAIT - slide) / slide;
+    }
+    /* Starts and stops softly. */
+    return distance * (1.0 - cos(position * 3.14159265358979)) / 2.0;
 }
 
 static void render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
@@ -576,8 +627,12 @@ static void render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
         }
     }
     if (mode == 1) {
-        fs_emu_font_render(g_font_menu, item->title, text_left, y + 14,
-                r, g, b, alpha);
+        float x = text_left;
+        if (selected) {
+            x -= selected_title_offset(menu, text_left);
+        }
+        fs_emu_font_render_clipped(g_font_menu, item->title, x, y + 14,
+                r, g, b, alpha, text_left - 12);
         /*
         if (selected) {
             fs_emu_texture_render(g_tex_menu_fade_selected_item,

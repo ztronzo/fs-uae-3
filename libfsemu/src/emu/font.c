@@ -209,6 +209,13 @@ static int fix_char(fs_emu_font *font, int c) {
 
 int fs_emu_font_render(fs_emu_font *font, const char *text, float x, float y,
         float r, float g, float b, float alpha) {
+    return fs_emu_font_render_clipped(font, text, x, y, r, g, b, alpha, x);
+}
+
+/* Does not draw the part of the text which is to the left of clip_left. */
+int fs_emu_font_render_clipped(fs_emu_font *font, const char *text,
+        float x, float y, float r, float g, float b, float alpha,
+        float clip_left) {
     if (font == NULL || font->image == NULL) {
         return 0;
     }
@@ -242,18 +249,26 @@ int fs_emu_font_render(fs_emu_font *font, const char *text, float x, float y,
         fs_gl_color4f(r, g, b, alpha);
         //glColor4f(r * alpha, g * alpha, b * alpha, alpha);
 
+        float left = x;
+        float right = x + item->width;
+        float tex_left = item->x1;
+        if (clip_left > left) {
+            left = MIN(clip_left, right);
+            tex_left += (item->x2 - item->x1) * (left - x) / item->width;
+        }
+
 #ifdef USE_GLES
         GLfloat tex[] = {
-            item->x1, item->y2,
+            tex_left, item->y2,
             item->x2, item->y2,
             item->x2, item->y1,
-            item->x1, item->y1
+            tex_left, item->y1
         };
         GLfloat vert[] = {
-            x, y,
-            x + item->width, y,
-            x + item->width, y + item->height,
-            x, y + item->height
+            left, y,
+            right, y,
+            right, y + item->height,
+            left, y + item->height
         };
 
         glEnableClientState(GL_VERTEX_ARRAY);
@@ -267,14 +282,14 @@ int fs_emu_font_render(fs_emu_font *font, const char *text, float x, float y,
         glDisableClientState(GL_TEXTURE_COORD_ARRAY);
 #else
         glBegin(GL_QUADS);
-        glTexCoord2f(item->x1, item->y2);
-        glVertex2f(x, y);
+        glTexCoord2f(tex_left, item->y2);
+        glVertex2f(left, y);
         glTexCoord2f(item->x2, item->y2);
-        glVertex2f(x + item->width, y);
+        glVertex2f(right, y);
         glTexCoord2f(item->x2, item->y1);
-        glVertex2f(x + item->width, y + item->height);
-        glTexCoord2f(item->x1, item->y1);
-        glVertex2f(x, y + item->height);
+        glVertex2f(right, y + item->height);
+        glTexCoord2f(tex_left, item->y1);
+        glVertex2f(left, y + item->height);
         glEnd();
 #endif
 
@@ -517,7 +532,8 @@ int fs_emu_font_render(fs_emu_font *font, const char *text, float x, float y,
     sanity_check();
 
     // now the text is in the cache, so call function again
-    return fs_emu_font_render(font, text, x, y, r, g, b, alpha);
+    return fs_emu_font_render_clipped(
+        font, text, x, y, r, g, b, alpha, clip_left);
 }
 
 static void convert_to_premultiplied_alpha(fs_image *image)
