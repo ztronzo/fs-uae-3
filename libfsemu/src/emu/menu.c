@@ -4,7 +4,9 @@
 
 #include <fs/emu.h>
 #include <fs/emu/audio.h>
+#include <fs/emu/options.h>
 #include <fs/emu/render.h>
+#include <fs/i18n.h>
 
 #include "menu.h"
 
@@ -381,6 +383,33 @@ void fs_emu_menu_item_set_activate_function(fs_emu_menu_item *item,
     item->activate = function;
 }
 
+/* The font of option menu_font: the name of an included font, or the path to
+ * an image. NULL when there is none, or it cannot be used. */
+static fs_emu_font *load_configured_menu_font(void)
+{
+    const char *name = fs_config_get_const_string(OPTION_MENU_FONT);
+    if (name == NULL || name[0] == '\0') {
+        return NULL;
+    }
+    fs_emu_font *font = NULL;
+    if (g_file_test(name, G_FILE_TEST_IS_REGULAR)) {
+        font = fs_emu_font_new_from_file(name);
+    } else {
+        char *data = NULL;
+        int data_size = 0;
+        char *path = g_strdup_printf("menu_fonts/%s.png", name);
+        if (fs_get_program_data(path, &data, &data_size) == 0) {
+            font = fs_emu_font_new_from_data(data, data_size);
+        }
+        g_free(path);
+    }
+    if (font == NULL || font->image == NULL || font->h == 0) {
+        fs_emu_warning(_("Could not load menu font: %s"), name);
+        return NULL;
+    }
+    return font;
+}
+
 static void initialize(void)
 {
     static int initialized = 0;
@@ -400,13 +429,16 @@ static void initialize(void)
         fs_emu_warning("Error %d loading title_font.png\n", error);
     }
     g_font_title = fs_emu_font_new_from_data(data, data_size);
-    data = NULL;
-    data_size = 0;
-    error = fs_get_program_data("menu_font.png", &data, &data_size);
-    if (error != 0) {
-        fs_emu_warning("Error %d loading menu_font.png\n", error);
+    g_font_menu = load_configured_menu_font();
+    if (g_font_menu == NULL) {
+        data = NULL;
+        data_size = 0;
+        error = fs_get_program_data("menu_font.png", &data, &data_size);
+        if (error != 0) {
+            fs_emu_warning("Error %d loading menu_font.png\n", error);
+        }
+        g_font_menu = fs_emu_font_new_from_data(data, data_size);
     }
-    g_font_menu = fs_emu_font_new_from_data(data, data_size);
 #if 0
     char *path;
     path = fs_emu_theme_get_resource_path("title_font.png");

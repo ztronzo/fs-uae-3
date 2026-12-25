@@ -547,6 +547,11 @@ static fs_image *load_font_from_file(const char *path)
         fs_emu_warning(_("Error loading font: %s"), path);
         return NULL;
     }
+    if (image->format != FS_IMAGE_FORMAT_RGBA) {
+        fs_emu_warning(_("Error loading font: %s"), path);
+        fs_unref(image);
+        return NULL;
+    }
     convert_to_premultiplied_alpha(image);
     return image;
 }

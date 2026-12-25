@@ -1301,6 +1301,7 @@ EXTRA_DIST = $(TESTS) $(EXTRA_TESTS) \
 	libinih/LICENSE.txt \
 	libudis86/README \
 	licenses/fs-uae.txt \
+	licenses/fixedsys-excelsior.txt \
 	licenses/gamecontrollerdb.txt \
 	licenses/glib.txt \
 	licenses/ipflib.txt \
