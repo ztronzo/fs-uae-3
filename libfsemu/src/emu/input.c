@@ -734,9 +734,12 @@ static void map_custom_joystick_actions()
     }
 }
 
+static void initialize_wheel_actions(void);
+
 void fs_emu_map_custom_actions() {
     map_custom_keyboard_actions();
     map_custom_joystick_actions();
+    initialize_wheel_actions();
 }
 
 void fs_emu_set_actions(fs_emu_action *actions)
@@ -1292,6 +1295,7 @@ int fs_emu_configure_joystick(
  * after a state was loaded, for instance. */
 static bool action_is_still_held(int index, int action, int state)
 {
+    /* index is the one which was released, or -1 */
     if (state != 0) {
         return false;
     }
@@ -1786,6 +1790,114 @@ static void adjust_mouse_movement(int mouse, int axis, int *movement) {
     *movement = v;
 }
 
+/* Options mouse_wheel_up and mouse_wheel_down: any action. A wheel does not
+ * send a release, so a notch presses the action for a few frames, and the
+ * next notch waits until the Amiga has seen the release too. */
+
+#define WHEEL_PRESS_TIME 60000
+#define WHEEL_PAUSE_TIME 45000
+#define WHEEL_MAX_PENDING 3
+
+typedef struct {
+    int action;
+    int pending;
+    bool pressed;
+    int64_t next_time;
+} wheel_direction;
+
+static wheel_direction g_wheel[2];
+
+static void initialize_wheel_actions(void)
+{
+    /* The mappings are made again every time a port changes. */
+    static bool initialized = false;
+    if (initialized) {
+        return;
+    }
+    initialized = true;
+    const char *keys[2] = { OPTION_MOUSE_WHEEL_UP, OPTION_MOUSE_WHEEL_DOWN };
+    for (int i = 0; i < 2; i++) {
+        const char *value = fs_config_get_const_string(keys[i]);
+        if (value == NULL || value[0] == '\0') {
+            continue;
+        }
+        int action = fs_emu_input_action_from_string(value);
+        if (action > 0) {
+            g_wheel[i].action = action;
+        } else {
+            fs_emu_warning(_("Unknown action: %s"), value);
+        }
+    }
+}
+
+static void add_wheel_notch(int direction)
+{
+    /* Turned the other way: forget what is left. */
+    g_wheel[1 - direction].pending = 0;
+    if (g_wheel[direction].pending < WHEEL_MAX_PENDING) {
+        g_wheel[direction].pending += 1;
+    }
+}
+
+void fs_emu_input_update_wheel(void)
+{
+    int64_t now = 0;
+    for (int i = 0; i < 2; i++) {
+        wheel_direction *wheel = &g_wheel[i];
+        if (!wheel->pressed && wheel->pending == 0) {
+            continue;
+        }
+        if (now == 0) {
+            now = fs_emu_monotonic_time();
+        }
+        if (now < wheel->next_time) {
+            continue;
+        }
+        if (wheel->pressed) {
+            wheel->pressed = false;
+            wheel->next_time = now + WHEEL_PAUSE_TIME;
+            if (!action_is_still_held(-1, wheel->action, 0)) {
+                queue_input_event_with_state(wheel->action, 0);
+            }
+        } else {
+            wheel->pending -= 1;
+            wheel->pressed = true;
+            wheel->next_time = now + WHEEL_PRESS_TIME;
+            queue_input_event_with_state(wheel->action, 1);
+        }
+    }
+}
+
+/* Returns true when the wheel was used here, and not for the Amiga's mouse. */
+static bool handle_wheel(fs_ml_event *event)
+{
+    int direction;
+    if (event->button.button == FS_ML_BUTTON_WHEELUP) {
+        direction = 0;
+    } else if (event->button.button == FS_ML_BUTTON_WHEELDOWN) {
+        direction = 1;
+    } else {
+        return false;
+    }
+    /* A specific mouse sends its own events in addition to these. */
+    bool first = event->button.device == fs_ml_first_mouse_index();
+    if (fs_emu_menu_or_dialog_is_active()) {
+        if (first && fs_emu_menu_mode() && event->button.state) {
+            int action = direction ? ACTION_MENU_DOWN : ACTION_MENU_UP;
+            fs_emu_menu_function(action, 1);
+            fs_emu_menu_function(action, 0);
+        }
+        return true;
+    }
+    if (g_wheel[direction].action == 0) {
+        return false;
+    }
+    if (first && event->button.state) {
+        add_wheel_notch(direction);
+    }
+    return true;
+}
+
 #include <fs/emu/hacks.h>
 
 int fs_emu_mouse_absolute_x = 0;
@@ -1920,6 +2032,10 @@ static int input_function(fs_ml_event *event)
         int state = event->button.state;
         if (g_fs_log_input) {
             fs_log(" => mouse button %d, %d\n", event->button.button, state);
+        }
+        if ((!ignore || fs_emu_menu_or_dialog_is_active()) &&
+                handle_wheel(event)) {
+            return 1;
         }
         if (event->button.button == FS_ML_BUTTON_WHEELUP) {
             state = state * 1;

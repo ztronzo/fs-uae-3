@@ -1,4 +1,5 @@
 #ifdef HAVE_CONFIG_H
+#include "input.h"
 #include "config.h"
 #endif
 
@@ -1837,6 +1838,7 @@ int fs_emu_video_update_function()
 
 void fs_emu_video_render_function()
 {
+    fs_emu_input_update_wheel();
     static int initialized_menu = 0;
     if (!initialized_menu) {
         // render menu once (without really showing it, so all menu

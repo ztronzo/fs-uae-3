@@ -9,6 +9,11 @@ title: Mouse
 
 ## Mouse wheel
 
+Input actions can be assigned to the mouse wheel, for example:
+
+    mouse_wheel_up = action_joy_1_2nd_button
+    mouse_wheel_down = action_key_space
+
 ## Multiple mice
 
 FS-UAE supports multiple mice on many platforms through the ManyMouse library by Ryan C. Gordon.

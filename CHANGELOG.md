@@ -13,6 +13,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Page up and page down (or the shoulder buttons) move by a whole page in the menu.
 - All joystick ports and drives in use are in the main menu, only the disabled ones are under More.
 - Option confirm_quit: ask before quitting when the window is closed, or with the X in the menu.
+- Options mouse_wheel_up and mouse_wheel_down: assign an input action to the mouse wheel. The wheel also moves in the menu.
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.
 - Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc.
 - Net play: the menu shows which player has a controller in a port.
