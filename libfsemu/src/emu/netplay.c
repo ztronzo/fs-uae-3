@@ -42,6 +42,7 @@ void fs_emu_set_state_check_function(fs_emu_checksum_function function) {
 #include <string.h>
 
 #include <fs/emu.h>
+#include <fs/emu/options.h>
 #include <fs/thread.h>
 
 #include "hud.h"
@@ -73,6 +74,7 @@ unsigned char g_fs_emu_netplay_password[20 + 1] = {};
 uint32_t g_fs_emu_netplay_session_key = 0;
 uint32_t g_fs_emu_netplay_resume_at_packet = 0;
 int g_fs_emu_netplay_player = -1;
+static fs_mutex *g_rate_mutex = NULL;
 int g_fs_emu_netplay_num_players = 0;
 int g_fs_emu_netplay_connected = 0;
 
@@ -182,6 +184,7 @@ void fse_init_netplay() {
     const char *value;
 
     g_send_mutex = fs_mutex_create();
+    g_rate_mutex = fs_mutex_create();
     g_connection_mutex = fs_mutex_create();
     g_input_event_mutex = fs_mutex_create();
     g_input_event_queue = g_queue_new();
@@ -484,6 +487,81 @@ static void handle_player_tag_message(int ply, int data) {
 
 static char g_text_buffer[FSE_MAX_CHAT_STRING_LENGTH + 1];
 
+/* The server sends one frame at a time, 50 or 60 per second. When the Amiga
+ * switches between PAL and NTSC during a game, all players see it in the same
+ * frame, but one request is enough: player 1 asks at first, and the others
+ * only when the server has not confirmed it after a while. */
+
+#define RATE_SETTLE_TIME (2 * 1000000)
+#define RATE_PLAYER_TIME (3 * 1000000)
+
+static int g_rate_handled = 0;
+static int g_rate_current = 0;
+static int64_t g_rate_current_since = 0;
+static int g_rate_confirmed = 0;
+static int64_t g_rate_confirmed_time = 0;
+
+void fs_emu_netplay_update_refresh_rate(double hz)
+{
+    int rate;
+    if (hz > 48.0 && hz < 52.0) {
+        rate = 50;
+    } else if (hz > 58.0 && hz < 62.0) {
+        rate = 60;
+    } else {
+        /* Warp mode, or neither PAL nor NTSC. */
+        return;
+    }
+    if (g_rate_mutex == NULL || !fs_emu_netplay_connected() ||
+            fs_config_get_boolean(OPTION_NETPLAY_AUTO_NTSC) == 0) {
+        return;
+    }
+    int64_t now = fs_emu_monotonic_time();
+    bool ask = false;
+    fs_mutex_lock(g_rate_mutex);
+    if (g_rate_handled == 0) {
+        g_rate_handled = rate;
+        g_rate_current = rate;
+    }
+    if (rate != g_rate_current) {
+        g_rate_current = rate;
+        g_rate_current_since = now;
+    }
+    if (rate != g_rate_handled) {
+        if (g_rate_confirmed == rate &&
+                now - g_rate_confirmed_time < 10 * 1000000) {
+            g_rate_handled = rate;
+        } else if (now - g_rate_current_since > RATE_SETTLE_TIME +
+                   MAX(0, g_fs_emu_netplay_player) * RATE_PLAYER_TIME) {
+            g_rate_handled = rate;
+            ask = true;
+        }
+    }
+    fs_mutex_unlock(g_rate_mutex);
+    if (ask) {
+        fs_log("[NETPLAY] Amiga is now at %0.2f Hz\n", hz);
+        fs_emu_netplay_say(rate == 60 ? "!NTSC" : "!PAL");
+    }
+}
+
+/* The server tells everyone, also when a player typed the command. */
+static void check_rate_confirmation(const char *text)
+{
+    int rate = 0;
+    if (strncmp(text, "moved server to NTSC", 20) == 0) {
+        rate = 60;
+    } else if (strncmp(text, "moved server to PAL", 19) == 0) {
+        rate = 50;
+    }
+    if (rate == 0 || g_rate_mutex == NULL) {
+        return;
+    }
+    fs_mutex_lock(g_rate_mutex);
+    g_rate_confirmed = rate;
+    g_rate_confirmed_time = fs_emu_monotonic_time();
+    fs_mutex_unlock(g_rate_mutex);
+}
+
 static void process_text_message(const char *text, int from_player) {
     //printf("process message from player %d -- self = %d\n",
     //        from_player, g_fs_emu_netplay_player);
@@ -581,6 +659,7 @@ static void handle_ext_message(int message, int data) {
             }
         }
         *p = '\0';
+        check_rate_confirmation(g_text_buffer);
         process_text_message(g_text_buffer, from_player);
         // in case more than max chars of text was sent, read and ignore
         // the rest of the data

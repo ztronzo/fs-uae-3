@@ -694,6 +694,9 @@ static void display_screen()
             fse_notify(45194412, _("Warp mode disabled"));
         }
         fs_emu_set_video_frame_rate(g_last_refresh_rate);
+#ifdef WITH_NETPLAY
+        fs_emu_netplay_update_refresh_rate(g_last_refresh_rate);
+#endif
     }
 
     new_buffer();
