@@ -12,7 +12,8 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Holding up or down in the menu moves on, faster and faster. Option menu_scroll_speed.
 - Page up and page down (or the shoulder buttons) move by a whole page in the menu.
 - All joystick ports and drives in use are in the main menu, only the disabled ones are under More.
-- Asks before quitting when the window is closed, or with the X in the menu. Option confirm_quit.
+- Option confirm_quit: ask before quitting when the window is closed, or with the X in the menu.
+- Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.
 - Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc.
 - Net play: the menu shows which player has a controller in a port.
 - Net play / deterministic mode: the battery-backed clock runs, from 1994-01-01 12:00, instead of standing still in 1970.

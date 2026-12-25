@@ -230,7 +230,7 @@ void fs_emu_pause(int pause);
 int fs_emu_is_paused();
 
 void fs_emu_quit();
-/* The user wants to quit: asks first (unless option confirm_quit is 0). */
+/* The user wants to quit: asks first when option confirm_quit is 1. */
 void fs_emu_request_quit(void);
 int fs_emu_thread_running(void);
 int fs_emu_is_quitting();

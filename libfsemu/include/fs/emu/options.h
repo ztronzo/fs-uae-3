@@ -9,6 +9,7 @@
 #define OPTION_CONFIRM_QUIT "confirm_quit"
 #define OPTION_MENU_FONT "menu_font"
 #define OPTION_MENU_SCROLL_SPEED "menu_scroll_speed"
+#define OPTION_MOUSE_REQUIRES_GRAB "mouse_requires_grab"
 #define OPTION_NETPLAY_AUTO_NTSC "netplay_auto_ntsc"
 #define OPTION_NOTIFICATION_DURATION "notification_duration"
 #define OPTION_SCREENSHOTS_OUTPUT_DIR "screenshots_output_dir"

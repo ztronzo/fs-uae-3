@@ -1395,6 +1395,7 @@ static int process_input_event(fs_ml_event *event)
 }
 
 #define NOTIFICATION_FULL_KEYBOARD 0x30a91db6
+#define NOTIFICATION_MOUSE_NOT_GRABBED 0x4b2d6c11
 
 static bool g_full_keyboard;
 
@@ -1768,6 +1769,7 @@ static int handle_shortcut(fs_ml_event *event)
 
 static int g_middle_click_ungrab = 1;
 static int g_swap_ctrl_keys = 0;
+static bool g_mouse_requires_grab = false;
 static int g_fs_emu_mouse_speed = 100;
 
 #define MAX_MICE 2
@@ -1813,6 +1815,11 @@ static int input_function(fs_ml_event *event)
             fs_emu_mouse_absolute_y = event->motion.y;
             //printf("ABS: %d, %d\n",
             //       fs_emu_mouse_absolute_x, fs_emu_mouse_absolute_y);
+        }
+
+        if (g_mouse_requires_grab && !fs_emu_input_grab()) {
+            /* Not this player's turn: the mouse is not sent to the Amiga. */
+            return 1;
         }
 
         if (event->motion.xrel) {
@@ -1886,6 +1893,8 @@ static int input_function(fs_ml_event *event)
     */
     else if (event->type == FS_ML_MOUSEBUTTONDOWN
              || event->type == FS_ML_MOUSEBUTTONUP) {
+        /* Before this click possibly grabs the mouse. */
+        bool ignore = g_mouse_requires_grab && !fs_emu_input_grab();
         if (event->type == FS_ML_MOUSEBUTTONDOWN
                 && event->button.device == fs_ml_first_mouse_index()) {
             /* We only check this for device 1 (system mouse), since otherwise
@@ -1920,6 +1929,16 @@ static int input_function(fs_ml_event *event)
         }
         int index = mouse_index(
                 event->button.device, 0, 0, event->button.button);
+        if (ignore && (state != 0 || !g_input_state[index])) {
+            /* But a button which was held when the mouse was ungrabbed must
+             * still be released. */
+            if (state != 0 && !fs_emu_input_grab() &&
+                    !fs_emu_menu_or_dialog_is_active()) {
+                fse_notify(NOTIFICATION_MOUSE_NOT_GRABBED,
+                           _("Middle-click to use the mouse"));
+            }
+            return 1;
+        }
         int input_event = g_input_action_table[index];
         if (event->button.button == FS_ML_BUTTON_LEFT ||
                 event->button.button == FS_ML_BUTTON_MIDDLE ||
@@ -2036,6 +2055,9 @@ void fs_emu_input_init_2(void)
 
     if (fs_config_get_boolean("middle_click_ungrab") == 0) {
         g_middle_click_ungrab = 0;
+    }
+    if (fs_config_get_boolean(OPTION_MOUSE_REQUIRES_GRAB) == 1) {
+        g_mouse_requires_grab = true;
     }
 
     g_fs_emu_mouse_speed = fs_config_get_int("mouse_speed");

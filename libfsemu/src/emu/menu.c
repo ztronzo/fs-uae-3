@@ -103,7 +103,7 @@ static bool g_quit_requested = false;
 
 void fs_emu_request_quit(void)
 {
-    if (fs_config_get_boolean(OPTION_CONFIRM_QUIT) == 0) {
+    if (fs_config_get_boolean(OPTION_CONFIRM_QUIT) != 1) {
         fs_emu_quit();
         return;
     }

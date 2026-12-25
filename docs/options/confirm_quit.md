@@ -1,6 +1,7 @@
 Summary: Ask Before Quitting
 Type: Boolean
-Default: 1
+Default: 0
+Example: 1
 Since: 3.3.0
 
 Ask before quitting when the window is closed with its close button, or with
