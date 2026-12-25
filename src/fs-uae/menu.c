@@ -14,6 +14,9 @@
 #include "options.h"
 
 #define NUM_SAVE_SLOTS 9
+/* "Saved State 0.uss" is not a slot for the player: it is put there by a
+ * front-end, for example the state a net play game starts from. */
+#define STATE_0_SLOT -1
 /// TRANSLATORS: This is a menu entry and must not be too long: If you struggle
 /// to get in short enough, just translate "No Device" instead.
 /// The context is that no host device is inserted into the joystick port.
@@ -250,6 +253,10 @@ static int g_last_save_slot = 0;
 static int load_function(fs_emu_menu_item *item, void **data) {
     int slot = item->idata;
     fs_emu_log("load_function slot = %d\n", slot);
+    if (slot == STATE_0_SLOT) {
+        fs_emu_queue_action(INPUTEVENT_SPC_STATERESTORE, 1);
+        return FS_EMU_MENU_RESULT_CLOSE | FS_EMU_MENU_RESULT_ROOT;
+    }
     g_last_save_slot = slot;
 
     //amiga_state_load(slot);
@@ -387,6 +394,18 @@ static int load_states_menu_function(fs_emu_menu_item *unused,
         fs_emu_menu_item_set_activate_function(item,
                 //save_state_menu_function);
                 load_function);
+    }
+
+    char *state_0 = check_save_state(STATE_0_SLOT);
+    if (state_0) {
+        char *title = g_strdup_printf("%s (0)", state_0);
+        item = fs_emu_menu_item_new();
+        fs_emu_menu_append_item(menu, item);
+        fs_emu_menu_item_set_title(item, title);
+        fs_emu_menu_item_set_idata(item, STATE_0_SLOT);
+        fs_emu_menu_item_set_activate_function(item, load_function);
+        g_free(title);
+        g_free(state_0);
     }
 
     // focus on the last used slot

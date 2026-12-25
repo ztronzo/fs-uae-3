@@ -283,6 +283,7 @@ static fs_emu_action g_actions[] = {
     { INPUTEVENT_PAR_JOY1_AUTOFIRE_BUTTON, "action_par_joy_0_autofire_button", 0 },
     { INPUTEVENT_PAR_JOY2_AUTOFIRE_BUTTON, "action_par_joy_1_autofire_button", 0 },
 
+    { INPUTEVENT_SPC_STATESAVE, "action_save_state_0", 0 },
     { INPUTEVENT_SPC_STATESAVE1, "action_save_state_1", 0 },
     { INPUTEVENT_SPC_STATESAVE2, "action_save_state_2", 0 },
     { INPUTEVENT_SPC_STATESAVE3, "action_save_state_3", 0 },
@@ -292,6 +293,7 @@ static fs_emu_action g_actions[] = {
     { INPUTEVENT_SPC_STATESAVE7, "action_save_state_7", 0 },
     { INPUTEVENT_SPC_STATESAVE8, "action_save_state_8", 0 },
     { INPUTEVENT_SPC_STATESAVE9, "action_save_state_9", 0 },
+    { INPUTEVENT_SPC_STATERESTORE, "action_restore_state_0", 0 },
     { INPUTEVENT_SPC_STATERESTORE1, "action_restore_state_1", 0 },
     { INPUTEVENT_SPC_STATERESTORE2, "action_restore_state_2", 0 },
     { INPUTEVENT_SPC_STATERESTORE3, "action_restore_state_3", 0 },

@@ -1179,10 +1179,11 @@ void savestate_quick (int slot, int save)
 		}
 	}
 	_tcscpy (savestate_fname + i, _T(".uss"));
-	if (slot > 0)
 #ifdef FSUAE
-		_stprintf (savestate_fname + i, _T(" %d.uss"), slot);
+	/* Also number 0, "Saved State 0.uss". */
+	_stprintf (savestate_fname + i, _T(" %d.uss"), slot);
 #else
+	if (slot > 0)
 		_stprintf (savestate_fname + i, _T("_%d.uss"), slot);
 #endif
 	if (save) {

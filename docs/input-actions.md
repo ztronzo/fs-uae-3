@@ -331,6 +331,7 @@ Please note that not all actions are supported, and only digital actions are sup
     action_par_joy_0_autofire_button
     action_par_joy_1_autofire_button
 
+    action_save_state_0
     action_save_state_1
     action_save_state_2
     action_save_state_3
@@ -341,6 +342,7 @@ Please note that not all actions are supported, and only digital actions are sup
     action_save_state_8
     action_save_state_9
 
+    action_restore_state_0
     action_restore_state_1
     action_restore_state_2
     action_restore_state_3

@@ -120,12 +120,23 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
     static int first_time = 1;
     if (first_time == 1) {
         first_time = 0;
-        int load_state_number = fs_config_get_int("load_state");
-        if (load_state_number >= 1 && load_state_number <= 9) {
-            // FIXME: improvement, check if state file exists and show
-            // GUI warning if not...
+        const char *load_state = fs_config_get_const_string("load_state");
+        int load_state_number = -1;
+        if (load_state && load_state[0] >= '0' && load_state[0] <= '9') {
+            load_state_number = atoi(load_state);
+        }
+        if (load_state_number >= 0 && load_state_number <= 9) {
             fs_log("trying to load state number: %d\n", load_state_number);
-            amiga_send_input_event(
+            char *state_file = g_strdup_printf(
+                "%s %d.uss", fs_uae_get_state_base_name(), load_state_number);
+            if (!fs_path_exists(state_file)) {
+                fs_emu_warning(_("Saved state %d was not found"),
+                               load_state_number);
+            }
+            g_free(state_file);
+            /* Number 0 is not next to the others. */
+            amiga_send_input_event(load_state_number == 0 ?
+                INPUTEVENT_SPC_STATERESTORE :
                 INPUTEVENT_SPC_STATERESTORE1 - 1 + load_state_number, 1);
         }
     }
@@ -180,18 +191,24 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         record_event = 0;
     }
 
-    int load_state = 0;
-    int save_state = 0;
+    bool load_state = false;
+    bool save_state = false;
     if (action >= INPUTEVENT_SPC_STATESAVE1 &&
             action <= INPUTEVENT_SPC_STATESAVE9) {
-        save_state = action - INPUTEVENT_SPC_STATESAVE1 + 1;
-        g_fs_uae_state_number = save_state;
+        save_state = true;
+        g_fs_uae_state_number = action - INPUTEVENT_SPC_STATESAVE1 + 1;
+    } else if (action == INPUTEVENT_SPC_STATESAVE) {
+        save_state = true;
+        g_fs_uae_state_number = 0;
     }
 
     if (action >= INPUTEVENT_SPC_STATERESTORE1 &&
             action <= INPUTEVENT_SPC_STATERESTORE9) {
-        load_state = action - INPUTEVENT_SPC_STATERESTORE1 + 1;
-        g_fs_uae_state_number = load_state;
+        load_state = true;
+        g_fs_uae_state_number = action - INPUTEVENT_SPC_STATERESTORE1 + 1;
+    } else if (action == INPUTEVENT_SPC_STATERESTORE) {
+        load_state = true;
+        g_fs_uae_state_number = 0;
     }
 
     if (load_state) {

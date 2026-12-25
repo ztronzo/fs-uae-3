@@ -498,6 +498,8 @@ static int filter_input_event(int event)
         return 0;
     }
     switch(event) {
+        case INPUTEVENT_SPC_STATESAVE:
+        case INPUTEVENT_SPC_STATERESTORE:
         case INPUTEVENT_SPC_WARP:
             return 0;
         default:
