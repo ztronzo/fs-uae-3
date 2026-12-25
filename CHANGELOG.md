@@ -9,6 +9,8 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - A controller which is disconnected during a game and connected again works again, in the same port.
 - A controller which is connected during a game can be selected for a port in the menu (F12).
 - A menu title which is too long to fit slides to its end and back while it is selected.
+- Holding up or down in the menu moves on, faster and faster. Option menu_scroll_speed.
+- Page up and page down (or the shoulder buttons) move by a whole page in the menu.
 - Option menu_font, for the font of the menu, the messages on the screen and the net play chat: topaz, topaz-outline, fixedsys, fixedsys-outline or the path to a PNG image.
 - The menu scrolls when it has more items than fit, and has a tighter item spacing.
 - Allow autoswitching between mouse and cd32 mode for joystick port 1 also.

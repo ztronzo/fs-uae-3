@@ -13,6 +13,8 @@ enum {
     ACTION_MENU_START,
     ACTION_MENU_SELECT,
     ACTION_MENU_ESCAPE,
+    ACTION_MENU_PAGE_UP,
+    ACTION_MENU_PAGE_DOWN,
 };
 
 int fs_emu_menu_or_dialog_is_active(void);

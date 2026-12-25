@@ -26,6 +26,25 @@
 #include <fs/ml/opengl.h>
 #endif
 
+#define ITEM_SPACING 46
+#define GROUP_SPACING 20
+#define SIDEBAR_START_Y   (1080 - 90 - 50)
+#define SIDEBAR_END_Y     16
+
+/* Seconds before a long title slides, pixels per second, and seconds to get
+ * to that speed. */
+#define TITLE_SLIDE_WAIT  1.0
+#define TITLE_SLIDE_SPEED 300.0
+#define TITLE_SLIDE_SOFT  0.12
+#define TITLE_RIGHT_MARGIN 24
+
+/* Seconds before up / down repeats, and between the first repeats. */
+#define REPEAT_DELAY 0.35
+#define REPEAT_INTERVAL 0.11
+#define REPEAT_MIN_INTERVAL 0.035
+#define REPEAT_PAGE_INTERVAL 0.25
+#define REPEAT_ACCELERATION 0.88
+
 static fs_emu_font *g_font_title = NULL;
 static fs_emu_font *g_font_menu = NULL;
 
@@ -121,8 +140,123 @@ static int go_back_in_menu_stack(void)
     return 0;
 }
 
+/* How far below the item before it an item is. */
+static int item_distance(fs_emu_menu *menu, int index)
+{
+    if (menu->items[index]->type == FS_EMU_MENU_ITEM_TYPE_HEADING) {
+        return ITEM_SPACING + GROUP_SPACING;
+    }
+    return ITEM_SPACING;
+}
+
+static void select_previous(void)
+{
+    for (int i = g_menu->index - 1; i >= 0; i--) {
+        if (g_menu->items[i]->type != FS_EMU_MENU_ITEM_TYPE_HEADING) {
+            g_menu->index = i;
+            break;
+        }
+    }
+}
+
+/* Moves by as many items as are visible at once, or to the first or last
+ * item. Direction is -1 (up) or 1 (down). */
+static void select_page(int direction)
+{
+    int distance = 0;
+    while (true) {
+        int last_index = g_menu->index;
+        if (direction > 0) {
+            select_next();
+        } else {
+            select_previous();
+        }
+        if (g_menu->index == last_index) {
+            return;
+        }
+        int upper = MIN(last_index, g_menu->index);
+        int lower = MAX(last_index, g_menu->index);
+        for (int i = upper + 1; i <= lower; i++) {
+            distance += item_distance(g_menu, i);
+        }
+        if (distance > SIDEBAR_START_Y - SIDEBAR_END_Y) {
+            g_menu->index = last_index;
+            return;
+        }
+    }
+}
+
+/* Up, down, page up or page down, while it is held. */
+static int g_held_action = 0;
+static int64_t g_held_next_time = 0;
+static double g_held_interval = 0.0;
+
+/* Option menu_scroll_speed, 1.0 is normal. */
+static double scroll_speed(void)
+{
+    static double speed = 0.0;
+    if (speed == 0.0) {
+        int percent = fs_config_get_int_clamped(
+                OPTION_MENU_SCROLL_SPEED, 25, 400);
+        speed = percent == FS_CONFIG_NONE ? 1.0 : percent / 100.0;
+    }
+    return speed;
+}
+
+static void update_held_action(int action, int state)
+{
+    if (state == 0) {
+        if (action == g_held_action) {
+            g_held_action = 0;
+        }
+        return;
+    }
+    g_held_action = 0;
+    bool page = action == ACTION_MENU_PAGE_UP ||
+            action == ACTION_MENU_PAGE_DOWN;
+    if (page || action == ACTION_MENU_UP || action == ACTION_MENU_DOWN) {
+        g_held_action = action;
+        g_held_interval = (page ? REPEAT_PAGE_INTERVAL : REPEAT_INTERVAL) /
+                scroll_speed();
+        g_held_next_time = fs_get_monotonic_time() + REPEAT_DELAY * 1000000;
+    }
+}
+
+/* Moves on while one of them is held, up and down faster and faster. Called for every
+ * frame the menu is shown. */
+static void repeat_held_action(void)
+{
+    static int64_t last_time = 0;
+    int64_t now = fs_get_monotonic_time();
+    if (now - last_time > 250000) {
+        /* The menu was closed in the meantime, and the release not seen. */
+        g_held_action = 0;
+    }
+    last_time = now;
+    if (g_held_action == 0 || now < g_held_next_time || g_menu == NULL ||
+            g_top_menu_focus || fs_emu_dialog_get_current()) {
+        return;
+    }
+    if (g_held_action == ACTION_MENU_DOWN) {
+        select_next();
+    } else if (g_held_action == ACTION_MENU_PAGE_UP) {
+        select_page(-1);
+    } else if (g_held_action == ACTION_MENU_PAGE_DOWN) {
+        select_page(1);
+    } else {
+        /* Stops at the first item, and does not go to the top menu. */
+        select_previous();
+    }
+    g_held_next_time = now + g_held_interval * 1000000;
+    if (g_held_action == ACTION_MENU_UP || g_held_action == ACTION_MENU_DOWN) {
+        g_held_interval = MAX(g_held_interval * REPEAT_ACCELERATION,
+                              REPEAT_MIN_INTERVAL / scroll_speed());
+    }
+}
+
 void fs_emu_menu_function(int action, int state)
 {
+    update_held_action(action, state);
     if (fs_emu_handle_local_action(action, state)) {
         fs_log("menu shortcut intercepted by action handling\n");
         return;
@@ -175,6 +309,13 @@ void fs_emu_menu_function(int action, int state)
         else {
             select_next();
         }
+    } else if (action == ACTION_MENU_PAGE_UP) {
+        if (!g_top_menu_focus) {
+            select_page(-1);
+        }
+    } else if (action == ACTION_MENU_PAGE_DOWN) {
+        g_top_menu_focus = 0;
+        select_page(1);
     } else if (action == ACTION_MENU_LEFT) {
         if (g_top_menu_focus) {
             if (g_top_menu->index == 0) {
@@ -477,27 +618,10 @@ void fs_emu_menu_init_opengl()
     initialize();
 }
 
-#define ITEM_SPACING 46
-#define GROUP_SPACING 20
 #define HEADING_TEXT_LEFT (1920 - 560 + 40 + 20 - 28)
 #define ITEM_TEXT_LEFT    (1920 - 560 + 40 + 20)
-#define SIDEBAR_START_Y   (1080 - 90 - 50)
-#define SIDEBAR_END_Y     16
 /* Items to keep visible after (and before) the selected one. */
 #define SCROLL_MARGIN     3
-/* Seconds before a long title slides, and pixels per second. */
-#define TITLE_SLIDE_WAIT  1.0
-#define TITLE_SLIDE_SPEED 130.0
-#define TITLE_RIGHT_MARGIN 24
-
-/* How far below the item before it an item is. */
-static int item_distance(fs_emu_menu *menu, int index)
-{
-    if (menu->items[index]->type == FS_EMU_MENU_ITEM_TYPE_HEADING) {
-        return ITEM_SPACING + GROUP_SPACING;
-    }
-    return ITEM_SPACING;
-}
 
 /* Scrolls as little as possible to show the selected item with some of the
  * items around it. A menu which fits is never scrolled. */
@@ -554,21 +678,29 @@ static float selected_title_offset(fs_emu_menu *menu, int text_left)
     if (distance <= 0) {
         return 0.0;
     }
-    double slide = MAX(0.5, (double) distance / TITLE_SLIDE_SPEED);
+    /* A constant speed, with a short soft start and stop. */
+    double speed = MIN(TITLE_SLIDE_SPEED * scroll_speed(),
+                       distance / TITLE_SLIDE_SOFT);
+    double slide = distance / speed + TITLE_SLIDE_SOFT;
     double t = fmod((now - start_time) / 1000000.0,
                     2 * (TITLE_SLIDE_WAIT + slide));
-    double position;
-    if (t < TITLE_SLIDE_WAIT) {
-        position = 0.0;
-    } else if (t < TITLE_SLIDE_WAIT + slide) {
-        position = (t - TITLE_SLIDE_WAIT) / slide;
-    } else if (t < 2 * TITLE_SLIDE_WAIT + slide) {
-        position = 1.0;
-    } else {
-        position = 1.0 - (t - 2 * TITLE_SLIDE_WAIT - slide) / slide;
+    bool back = t >= TITLE_SLIDE_WAIT + slide;
+    if (back) {
+        t -= TITLE_SLIDE_WAIT + slide;
     }
-    /* Starts and stops softly. */
-    return distance * (1.0 - cos(position * 3.14159265358979)) / 2.0;
+    t -= TITLE_SLIDE_WAIT;
+    double moved;
+    if (t <= 0.0) {
+        moved = 0.0;
+    } else if (t < TITLE_SLIDE_SOFT) {
+        moved = speed * t * t / TITLE_SLIDE_SOFT / 2;
+    } else if (t < slide - TITLE_SLIDE_SOFT) {
+        moved = speed * (t - TITLE_SLIDE_SOFT / 2);
+    } else {
+        moved = distance -
+                speed * (slide - t) * (slide - t) / TITLE_SLIDE_SOFT / 2;
+    }
+    return back ? distance - moved : moved;
 }
 
 static void render_sidebar_item(int mode, int sel, fs_emu_menu *menu,
@@ -787,6 +919,7 @@ static void render_top_item(int mode, int index)
 
 void fs_emu_menu_render(double transition)
 {
+    repeat_held_action();
     initialize();
     fs_gl_ortho_hd();
 

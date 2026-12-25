@@ -1529,6 +1529,9 @@ static fs_emu_input_mapping g_menu_mapping[] = {
     { "escape", ACTION_MENU_ESCAPE },
     { "start", ACTION_MENU_START },
     { "select", ACTION_MENU_SELECT },
+    /* Page up / down on the keyboard, the shoulder buttons on a gamepad. */
+    { "skip_left", ACTION_MENU_PAGE_UP },
+    { "skip_right", ACTION_MENU_PAGE_DOWN },
     { NULL, ACTION_MENU_NONE },
 };
 

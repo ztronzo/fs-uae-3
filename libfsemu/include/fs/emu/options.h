@@ -7,6 +7,7 @@
 #define OPTION_FULLSCREEN "fullscreen"
 #define OPTION_FULLSCREEN_MODE "fullscreen_mode"
 #define OPTION_MENU_FONT "menu_font"
+#define OPTION_MENU_SCROLL_SPEED "menu_scroll_speed"
 #define OPTION_NOTIFICATION_DURATION "notification_duration"
 #define OPTION_SCREENSHOTS_OUTPUT_DIR "screenshots_output_dir"
 #define OPTION_STDOUT "stdout"
