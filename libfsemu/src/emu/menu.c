@@ -31,11 +31,9 @@
 #define SIDEBAR_START_Y   (1080 - 90 - 50)
 #define SIDEBAR_END_Y     16
 
-/* Seconds before a long title slides, pixels per second, and seconds to get
- * to that speed. */
+/* Seconds before a long title slides, and pixels per second. */
 #define TITLE_SLIDE_WAIT  1.0
 #define TITLE_SLIDE_SPEED 300.0
-#define TITLE_SLIDE_SOFT  0.12
 #define TITLE_RIGHT_MARGIN 24
 
 /* Seconds before up / down repeats, and between the first repeats. */
@@ -726,28 +724,16 @@ static float selected_title_offset(fs_emu_menu *menu, int text_left)
     if (distance <= 0) {
         return 0.0;
     }
-    /* A constant speed, with a short soft start and stop. */
-    double speed = MIN(TITLE_SLIDE_SPEED * scroll_speed(),
-                       distance / TITLE_SLIDE_SOFT);
-    double slide = distance / speed + TITLE_SLIDE_SOFT;
+    /* A constant speed, to the end and back, with a pause at both ends. */
+    double speed = TITLE_SLIDE_SPEED * scroll_speed();
+    double slide = distance / speed;
     double t = fmod((now - start_time) / 1000000.0,
                     2 * (TITLE_SLIDE_WAIT + slide));
     bool back = t >= TITLE_SLIDE_WAIT + slide;
     if (back) {
         t -= TITLE_SLIDE_WAIT + slide;
     }
-    t -= TITLE_SLIDE_WAIT;
-    double moved;
-    if (t <= 0.0) {
-        moved = 0.0;
-    } else if (t < TITLE_SLIDE_SOFT) {
-        moved = speed * t * t / TITLE_SLIDE_SOFT / 2;
-    } else if (t < slide - TITLE_SLIDE_SOFT) {
-        moved = speed * (t - TITLE_SLIDE_SOFT / 2);
-    } else {
-        moved = distance -
-                speed * (slide - t) * (slide - t) / TITLE_SLIDE_SOFT / 2;
-    }
+    double moved = MAX(0.0, t - TITLE_SLIDE_WAIT) * speed;
     return back ? distance - moved : moved;
 }
 
