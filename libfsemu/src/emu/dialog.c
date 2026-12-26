@@ -142,7 +142,7 @@ void fs_emu_dialog_handle_action(int action, int state) {
     if (!dialog) {
         return;
     }
-    if (dialog->waiting) {
+    if (dialog->function_keys) {
         /* Only with the keys in fse_dialog_handle_chat, so that a button of a
          * controller does not leave, or start the game, by accident. */
         return;
@@ -160,6 +160,20 @@ void fs_emu_dialog_handle_action(int action, int state) {
     }
 }
 
+static void answer(int key, bool pressed)
+{
+    if (!pressed) {
+        return;
+    }
+    fs_emu_acquire_gui_lock();
+    fs_emu_dialog *dialog = fs_emu_dialog_get_current();
+    if (dialog && dialog->function_keys) {
+        dialog->result = key == FS_ML_KEY_F10 ?
+            DIALOG_RESULT_NEGATIVE : DIALOG_RESULT_AFFIRMATIVE;
+    }
+    fs_emu_release_gui_lock();
+}
+
 bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
 {
     if (!g_fs_emu_dialog_mode) {
@@ -168,7 +182,19 @@ bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
     fs_emu_acquire_gui_lock();
     fs_emu_dialog *dialog = fs_emu_dialog_get_current();
     bool waiting = dialog && dialog->waiting;
+    bool function_keys = dialog && dialog->function_keys;
     fs_emu_release_gui_lock();
+    if (function_keys && !waiting) {
+        if (event->type != FS_ML_KEYDOWN && event->type != FS_ML_KEYUP) {
+            return false;
+        }
+        int k = event->key.keysym.sym;
+        if (k != FS_ML_KEY_F6 && k != FS_ML_KEY_F10) {
+            return false;
+        }
+        answer(k, event->type == FS_ML_KEYDOWN);
+        return true;
+    }
     if (!waiting) {
         return false;
     }
@@ -193,15 +219,7 @@ bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
     if (key == FS_ML_KEY_F10 || key == FS_ML_KEY_F6) {
         /* F10 leaves, F6 starts the game without the others: keys which are
          * not used for writing. */
-        if (pressed) {
-            fs_emu_acquire_gui_lock();
-            dialog = fs_emu_dialog_get_current();
-            if (dialog && dialog->waiting) {
-                dialog->result = key == FS_ML_KEY_F10 ?
-                    DIALOG_RESULT_NEGATIVE : DIALOG_RESULT_AFFIRMATIVE;
-            }
-            fs_emu_release_gui_lock();
-        }
+        answer(key, pressed);
         return true;
     }
     if (key == FS_ML_KEY_KP_ENTER) {
@@ -322,6 +340,14 @@ void fs_emu_dialog_render() {
     tx = x2;
     ty = y1 - 50;
     int tw;
+    if (dialog->function_keys) {
+        fs_emu_font_measure(font, dialog->affirmative, &tw, NULL);
+        fs_emu_font_render(font, dialog->affirmative,
+                tx - tw, ty, 1.0, 1.0, 1.0, 1.0);
+        fs_emu_font_render(font, dialog->negative,
+                x1, ty, 1.0, 1.0, 1.0, 1.0);
+        return;
+    }
     if (dialog->affirmative) {
         fs_emu_font_measure(font, dialog->affirmative, &tw, NULL);
         tx -= tw;

@@ -32,10 +32,13 @@ void fs_emu_set_state_check_function(fs_emu_checksum_function function) {
 #include <ws2tcpip.h>
 #else
 #include <sys/types.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 #include <stdlib.h>
@@ -140,6 +143,7 @@ static fs_mutex* g_input_event_mutex;
 static GQueue* g_input_event_queue;
 
 static fs_emu_dialog* g_waiting_dialog = NULL;
+static fs_emu_dialog* g_connecting_dialog = NULL;
 
 /* Our server tells who is connected before the game starts. Others only do
  * when it starts, and cannot start without everyone. */
@@ -187,6 +191,7 @@ static void show_waiting_dialog() {
             "Connected to the net play server - the game starts when "
             "everyone is here", "Start", "Leave");
     g_waiting_dialog->waiting = 1;
+    g_waiting_dialog->function_keys = 1;
     g_fs_emu_dialog_waiting = 1;
     g_fse_waiting_chat = true;
     //fs_emu_dialog_add_option(dialog, "Abort", 1);
@@ -486,7 +491,8 @@ int fs_emu_netplay_wait_for_frame(int frame) {
             fs_emu_release_gui_lock();
         }
         if (leave) {
-            fs_emu_netplay_disconnect();
+            fs_log("net play: leaving before the game has started\n");
+            fs_emu_quit();
         } else if (start) {
             start_without_others();
         }
@@ -959,6 +965,69 @@ static void *receive_thread(void * data) {
     return NULL;
 }
 
+#define CONNECT_TIMEOUT (20 * 1000000)
+
+static bool set_blocking(int s, bool blocking)
+{
+#ifdef WINDOWS
+    u_long value = !blocking;
+    return ioctlsocket(s, FIONBIO, &value) == 0;
+#else
+    int flags = fcntl(s, F_GETFL, 0);
+    return flags >= 0 && fcntl(s, F_SETFL, blocking ?
+            flags & ~O_NONBLOCK : flags | O_NONBLOCK) == 0;
+#endif
+}
+
+/* Like connect, but it ends when a key was pressed in the dialog, or when
+ * quitting: a server which does not answer can take a minute. */
+static bool connect_or_cancel(int s, const struct sockaddr *addr,
+                              socklen_t addrlen)
+{
+    if (!set_blocking(s, false)) {
+        return connect(s, addr, addrlen) != -1;
+    }
+    bool connected = connect(s, addr, addrlen) != -1;
+    if (!connected) {
+#ifdef WINDOWS
+        if (WSAGetLastError() != WSAEWOULDBLOCK) {
+            return false;
+        }
+#else
+        if (errno != EINPROGRESS) {
+            return false;
+        }
+#endif
+        int64_t end = fs_emu_monotonic_time() + CONNECT_TIMEOUT;
+        while (!connected && fs_emu_monotonic_time() < end) {
+            if (fs_emu_is_quitting() || (g_connecting_dialog &&
+                    fs_emu_dialog_result(g_connecting_dialog))) {
+                return false;
+            }
+            fd_set writable, failed;
+            FD_ZERO(&writable);
+            FD_ZERO(&failed);
+            FD_SET(s, &writable);
+            FD_SET(s, &failed);
+            struct timeval wait = { 0, 100 * 1000 };
+            int n = select(s + 1, NULL, &writable, &failed, &wait);
+            if (n < 0) {
+                return false;
+            }
+            if (n > 0) {
+                int error = 0;
+                socklen_t size = sizeof(error);
+                if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char *) &error,
+                               &size) != 0 || error != 0) {
+                    return false;
+                }
+                connected = FD_ISSET(s, &writable) != 0;
+            }
+        }
+    }
+    return connected && set_blocking(s, true);
+}
+
 int fs_emu_netplay_connect() {
     g_socket = 0;
 
@@ -998,7 +1067,7 @@ int fs_emu_netplay_connect() {
             continue;
         }
 #ifdef TCP
-        if (connect(g_socket, rp->ai_addr, rp->ai_addrlen) != -1) {
+        if (connect_or_cancel(g_socket, rp->ai_addr, rp->ai_addrlen)) {
             // connected
             break;
         }
@@ -1080,12 +1149,16 @@ static void *netplay_thread(void * data) {
 
     fs_emu_acquire_gui_lock();
     fs_emu_dialog* dialog = fs_emu_dialog_create(
-            "Connecting To Net Play Server", NULL, "Abort");
+            "Connecting to the net play server",
+            "F6: Start in offline mode", "F10: Leave");
+    dialog->function_keys = 1;
+    g_connecting_dialog = dialog;
     //fs_emu_dialog_add_option(dialog, "Abort", 1);
     char *line = g_strdup_printf("%s:%s", g_fs_emu_netplay_server,
             g_fs_emu_netplay_port);
     fs_emu_dialog_set_line(dialog, 0, line);
     free(line);
+    fs_emu_dialog_set_line(dialog, 3, "Connecting...");
     fs_emu_dialog_show(dialog);
     fs_emu_release_gui_lock();
 
@@ -1100,24 +1173,35 @@ static void *netplay_thread(void * data) {
             fs_emu_release_gui_lock();
         }
         connected = fs_emu_netplay_connect();
-        if (connected) {
+        if (connected || fs_emu_dialog_result(dialog)) {
             break;
         }
-        fs_emu_warning("Error connecting to server, "
-                "retrying in %d seconds", retry_secs);
+        fs_log("Error connecting to server, retrying in %d seconds\n",
+                retry_secs);
         for (int i = 0; i < retry_secs * 10; i++) {
             if (fs_emu_is_quitting()) {
                 fs_log("netplay_thread: quitting\n");
                 return NULL;
             }
-            if (fs_emu_dialog_result(dialog) == DIALOG_RESULT_NEGATIVE) {
+            if (fs_emu_dialog_result(dialog)) {
                 break;
+            }
+            if (i % 10 == 0) {
+                fs_emu_acquire_gui_lock();
+                char *line = g_strdup_printf("No answer. Trying again in "
+                        "%d s", retry_secs - i / 10);
+                fs_emu_dialog_set_line(dialog, 3, line);
+                g_free(line);
+                fs_emu_release_gui_lock();
             }
             fs_ml_usleep(100 * 1000);
         }
-        if (fs_emu_dialog_result(dialog) == DIALOG_RESULT_NEGATIVE) {
+        if (fs_emu_dialog_result(dialog)) {
             break;
         }
+        fs_emu_acquire_gui_lock();
+        fs_emu_dialog_set_line(dialog, 3, "Connecting...");
+        fs_emu_release_gui_lock();
         if (retry_secs < 10) {
             retry_secs++;
         }
@@ -1125,9 +1209,18 @@ static void *netplay_thread(void * data) {
     }
 
     fs_emu_acquire_gui_lock();
-    fs_emu_dialog_dismiss(dialog);
-    fs_emu_dialog_destroy(dialog);
+    bool leave = fs_emu_dialog_result(dialog) == DIALOG_RESULT_NEGATIVE;
+    g_connecting_dialog = NULL;
+    if (!leave) {
+        fs_emu_dialog_dismiss(dialog);
+        fs_emu_dialog_destroy(dialog);
+    }
     fs_emu_release_gui_lock();
+    if (leave) {
+        fs_log("netplay_thread: leaving\n");
+        fs_emu_quit();
+        return NULL;
+    }
 
     if (connected) {
         g_fs_emu_netplay_connected = 1;
@@ -1135,7 +1228,7 @@ static void *netplay_thread(void * data) {
     }
     else {
         // the user aborted netplay connection
-        fs_emu_warning("Continuing game without net play\n");
+        fs_emu_warning("Playing in offline mode");
         free(g_fs_emu_netplay_server);
         g_fs_emu_netplay_server = NULL;
     }

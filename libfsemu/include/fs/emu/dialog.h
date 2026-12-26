@@ -13,6 +13,8 @@ typedef struct fs_emu_dialog {
     char *negative;
     /* Waiting for the other players in net play: names, pings and chat. */
     int waiting;
+    /* F6 is the affirmative and F10 the negative answer, no other keys. */
+    int function_keys;
     char *lines[DIALOG_MAX_LINES];
 } fs_emu_dialog;
 

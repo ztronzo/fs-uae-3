@@ -389,6 +389,7 @@ static void set_windows_thread_priority(void)
 static void *emulation_thread(void *data)
 {
     fse_log("[FSE] Emulation thread started\n");
+    void (*main_function)() = data;
 #ifdef WINDOWS
     set_windows_thread_priority();
 #endif
@@ -398,6 +399,11 @@ static void *emulation_thread(void *data)
         while (!fs_emu_netplay_connected()) {
             /* Waiting for connection... */
             fs_emu_msleep(10);
+            if (fs_emu_is_quitting()) {
+                fse_log("[NETPLAY] Quitting before the game has started\n");
+                main_function = NULL;
+                break;
+            }
             if (!fs_emu_netplay_enabled()) {
                 /* Net play mode was aborted. */
                 fse_log("netplay aborted\n");
@@ -407,11 +413,10 @@ static void *emulation_thread(void *data)
     }
 #endif
     g_fs_emu_emulation_thread_running = 1;
-    void (*main_function)() = data;
     if (main_function) {
         fse_log("[FSE] Run main function at %p\n", data);
         main_function();
-    } else {
+    } else if (!data) {
         fs_emu_fatal("[FSE] NULL pointer main function\n");
     }
     /* Call fs_ml_quit in case quit was not explicitly requested already. */
