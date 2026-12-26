@@ -566,7 +566,7 @@ static void check_rate_confirmation(const char *text)
  * others only when the server has not confirmed it. */
 
 #define WARP_PLAYER_TIME (2 * 1000000)
-#define WARP_FPS_DEFAULT 250
+#define WARP_FPS_DEFAULT 200
 
 static bool g_warp_confirmed = false;
 static int64_t g_warp_confirmed_time = 0;

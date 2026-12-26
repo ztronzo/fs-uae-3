@@ -1,6 +1,6 @@
 Summary: Speed of Warp Mode in Net Play
 Type: Integer
-Default: 250
+Default: 200
 Range: 0 - 1000
 Example: 500
 Since: 3.3.0
