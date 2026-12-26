@@ -39,16 +39,3 @@ FLAC_API FLAC__bool FLAC__stream_decoder_process_until_end_of_stream(FLAC__Strea
 FLAC_API void FLAC__stream_decoder_delete(FLAC__StreamDecoder *decoder) {
 }
 
-mp3decoder::~mp3decoder() {
-}
-
-mp3decoder::mp3decoder() {
-}
-
-uae_u8 *mp3decoder::get (struct zfile *zf, uae_u8 *outbuf, int maxsize) {
-    return NULL;
-}
-
-uae_u32 mp3decoder::getsize (struct zfile *zf) {
-    return 0;
-}

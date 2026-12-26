@@ -214,6 +214,7 @@ fs_uae_device_helper_LDADD =
 
 noinst_LIBRARIES += libuae.a
 AM_CPPFLAGS += -I$(s)/flac/include
+AM_CPPFLAGS += -I$(s)/libchdr/include
 AM_CPPFLAGS += -I$(s)/gen
 AM_CPPFLAGS += -I$(s)/src
 AM_CPPFLAGS += -I$(s)/src/jit
@@ -545,7 +546,12 @@ libuae_a_SOURCES = \
 	src/od-fs/callbacks.h \
 	src/od-fs/cda_play.cpp \
 	src/od-fs/cda_play.h \
+	src/od-fs/cdaudio.cpp \
+	src/od-fs/cdaudio.h \
+	src/od-fs/cdchd.cpp \
+	src/od-fs/cdchd.h \
 	src/od-fs/cdimage_stubs.cpp \
+	libchdr/unity.c \
 	src/od-fs/charset.cpp \
 	src/od-fs/clipboard.cpp \
 	src/od-fs/clock.cpp \
@@ -1305,6 +1311,7 @@ EXTRA_DIST = $(TESTS) $(EXTRA_TESTS) \
 	licenses/gamecontrollerdb.txt \
 	licenses/glib.txt \
 	licenses/ipflib.txt \
+	licenses/libchdr.txt \
 	licenses/libgcc.txt \
 	licenses/libintl.txt \
 	licenses/libpng.txt \
@@ -1537,3 +1544,52 @@ standalone: fs-uae$(EXEEXT) fs-uae.dat
 	cat fs-uae.dat >> fs-uae$(EXEEXT)
 	@echo "Correcting zip offsets"
 	zip -A fs-uae$(EXEEXT)
+
+EXTRA_DIST += \
+	libchdr/LICENSE.txt \
+	libchdr/deps/lzma-26.02/LICENSE \
+	libchdr/deps/lzma-26.02/include/LzmaDec.h \
+	libchdr/deps/lzma-26.02/include/real/7zTypes.h \
+	libchdr/deps/lzma-26.02/include/real/LzmaDec.h \
+	libchdr/deps/lzma-26.02/src/LzmaDec.c \
+	libchdr/deps/lzma-26.02/src/real/LzmaDec.c \
+	libchdr/deps/zstd-1.6.0/zstd.h \
+	libchdr/deps/zstd-1.6.0/zstd_errors.h \
+	libchdr/deps/zstd-1.6.0/zstddeclib.c \
+	libchdr/include/dr_libs/dr_flac.h \
+	libchdr/include/libchdr/bitstream.h \
+	libchdr/include/libchdr/cdrom.h \
+	libchdr/include/libchdr/chd.h \
+	libchdr/include/libchdr/chdconfig.h \
+	libchdr/include/libchdr/coretypes.h \
+	libchdr/include/libchdr/flac.h \
+	libchdr/include/libchdr/huffman.h \
+	libchdr/include/libchdr/macros.h \
+	libchdr/src/codec_avhuff.h \
+	libchdr/src/codec_cdfl.h \
+	libchdr/src/codec_cdlz.h \
+	libchdr/src/codec_cdzl.h \
+	libchdr/src/codec_cdzs.h \
+	libchdr/src/codec_flac.h \
+	libchdr/src/codec_huff.h \
+	libchdr/src/codec_lzma.h \
+	libchdr/src/codec_zlib.h \
+	libchdr/src/codec_zstd.h \
+	libchdr/src/libchdr_bitstream.c \
+	libchdr/src/libchdr_cdrom.c \
+	libchdr/src/libchdr_chd.c \
+	libchdr/src/libchdr_codec_avhuff.c \
+	libchdr/src/libchdr_codec_cdfl.c \
+	libchdr/src/libchdr_codec_cdlz.c \
+	libchdr/src/libchdr_codec_cdzl.c \
+	libchdr/src/libchdr_codec_cdzs.c \
+	libchdr/src/libchdr_codec_flac.c \
+	libchdr/src/libchdr_codec_huff.c \
+	libchdr/src/libchdr_codec_lzma.c \
+	libchdr/src/libchdr_codec_zlib.c \
+	libchdr/src/libchdr_codec_zstd.c \
+	libchdr/src/libchdr_flac.c \
+	libchdr/src/libchdr_huffman.c \
+	minimp3/LICENSE \
+	minimp3/minimp3.h \
+	minimp3/minimp3_ex.h

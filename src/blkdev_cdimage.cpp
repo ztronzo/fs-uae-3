@@ -44,6 +44,10 @@
 
 #include "FLAC/stream_decoder.h"
 
+#ifdef FSUAE
+#include "cdaudio.h"
+#include "cdchd.h"
+#endif
 #ifdef WITH_CHD
 #include "archivers/chd/chdtypes.h"
 #include "archivers/chd/chd.h"
@@ -112,6 +116,9 @@ struct cdunit {
 	chd_file *chd_f;
 	cdrom_file *chd_cdf;
 #endif
+#ifdef FSUAE
+	struct cdchd *chd;
+#endif
 };
 
 static struct cdunit cdunits[MAX_TOTAL_SCSI_DEVICES];
@@ -156,8 +163,37 @@ static struct cdtoc *findtoc (struct cdunit *cdu, int *sectorp, bool data)
 	return NULL;
 }
 
+#ifdef FSUAE
+static void wait_unpacked (struct cdunit *cdu, struct cdtoc *t);
+#endif
+
 static int do_read (struct cdunit *cdu, struct cdtoc *t, uae_u8 *data, int sector, int offset, int size, bool audio)
 {
+#ifdef FSUAE
+	if (t->enctype == ENC_CHD) {
+		/* The pregap is not always in the file. */
+		if (sector < t->pregap || !cdchd_read (cdu->chd, (int)t->offset + sector, offset, size, data))
+			return 0;
+		if (!(t->ctrl & 4)) {
+			/* Audio is big endian in the file. */
+			for (int i = 0; i + 1 < size; i += 2) {
+				uae_u8 p = data[i];
+				data[i] = data[i + 1];
+				data[i + 1] = p;
+			}
+		}
+		return 1;
+	}
+	if (t->enctype == AUDENC_MP3 || t->enctype == AUDENC_FLAC) {
+		/* The program reads the audio itself. */
+		wait_unpacked (cdu, t);
+		uae_s64 pos = t->offset + (uae_s64)sector * t->size + offset;
+		if (!t->data || pos < 0 || pos + size > t->filesize)
+			return 0;
+		memcpy (data, t->data + pos, size);
+		return 1;
+	}
+#endif
 	if (t->enctype == ENC_CHD) {
 #ifdef WITH_CHD
 		int type = CD_TRACK_MODE1_RAW;
@@ -317,6 +353,13 @@ static int getsub_deinterleaved (uae_u8 *dst, struct cdunit *cdu, struct cdtoc *
 			if (cdrom_read_subcode(cdu->chd_cdf, sector, dst, false))
 				ret = t->subcode;
 #endif
+#ifdef FSUAE
+			/* This sector is not always relative to the track. */
+			int s = sector;
+			struct cdtoc *t2 = findtoc (cdu, &s, true);
+			if (t2 == t && s >= t->pregap && cdchd_read (cdu->chd, (int)t->offset + s, 2352, SUB_CHANNEL_SIZE, dst))
+				ret = t->subcode;
+#endif
 		} else if (t->subhandle) {
 			int offset = 0;
 			int totalsize = SUB_CHANNEL_SIZE;
@@ -427,7 +470,11 @@ static void *cdda_unpack_func (void *v)
 						if (mp3dec)
 							t->data = mp3dec->get (t->handle, t->data, t->filesize);
 					} else if (t->enctype == AUDENC_FLAC) {
+#ifdef FSUAE
+						cdaudio_decode (t->handle, CDAUDIO_FLAC, t->data, t->filesize);
+#else
 						flac_get_data (t);
+#endif
 					}
 				}
 			}
@@ -451,6 +498,16 @@ static void audio_unpack (struct cdunit *cdu, struct cdtoc *t)
 	while (cdimage_unpack_active == 0)
 		sleep_millis(10);
 }
+
+#ifdef FSUAE
+static void wait_unpacked (struct cdunit *cdu, struct cdtoc *t)
+{
+	if (!t->data)
+		audio_unpack (cdu, t);
+	while (cdimage_unpack_active == 1)
+		sleep_millis(1);
+}
+#endif
 
 static volatile int cda_bufon[2];
 static cda_audio *cda;
@@ -634,6 +691,10 @@ static void *cdda_play_func (void *v)
 					}
 					if (!(t->ctrl & 4)) {
 						if (t->enctype == ENC_CHD) {
+#ifdef FSUAE
+							if (!do_read (cdu, t, dst, sector, 0, t->size, true))
+								memset (dst, 0, 2352);
+#endif
 #ifdef WITH_CHD
 							do_read (cdu, t, dst, sector, 0, t->size, true);
 							for (int i = 0; i < 2352; i+=2) {
@@ -1315,6 +1376,46 @@ end:
 	return cdu->tracks;
 }
 
+#ifdef FSUAE
+static int parsechd (struct cdunit *cdu, struct zfile *zcue, const TCHAR *img)
+{
+	struct zfile *f = zfile_dup (zcue);
+	if (!f)
+		return 0;
+	/* Closes f, also when it fails. */
+	cdu->chd = cdchd_open (f);
+	if (!cdu->chd)
+		return 0;
+	int address = 0;
+	int tracks = cdchd_num_tracks (cdu->chd);
+	for (int i = 0; i < tracks; i++) {
+		const struct cdchd_track *track = cdchd_get_track (cdu->chd, i);
+		struct cdtoc *t = &cdu->toc[i];
+		t->track = i + 1;
+		t->adr = 1;
+		t->ctrl = track->audio ? 0 : 4;
+		t->size = track->size;
+		t->enctype = ENC_CHD;
+		t->subcode = track->subcode;
+		t->fname = my_strdup (zfile_getname (zcue));
+		t->filesize = (uae_s64)track->frames * track->size;
+		t->index1 = track->pregap;
+		t->address = address + track->pregap;
+		t->offset = track->first;
+		address += track->frames + track->postgap;
+		if (!track->pregap_in_file) {
+			t->pregap = track->pregap;
+			t->offset -= track->pregap;
+			address += track->pregap;
+		}
+		t->postgap = track->postgap;
+	}
+	cdu->toc[tracks].address = address;
+	cdu->tracks = tracks;
+	return tracks;
+}
+#endif
+
 #ifdef WITH_CHD
 static int parsechd (struct cdunit *cdu, struct zfile *zcue, const TCHAR *img)
 {
@@ -1773,7 +1874,12 @@ static int parsecue (struct cdunit *cdu, struct zfile *zcue, const TCHAR *img)
 								t->enctype = fnametypeid;
 						}
 					} else if (fnametypeid == AUDENC_FLAC && t->handle) {
+#ifdef FSUAE
+						t->offset = 0;
+						t->filesize = cdaudio_get_size (t->handle, CDAUDIO_FLAC);
+#else
 						flac_get_size (t);
+#endif
 						if (t->filesize)
 							t->enctype = fnametypeid;
 					}
@@ -1837,7 +1943,7 @@ static int parse_image (struct cdunit *cdu, const TCHAR *img)
 			parseccd (cdu, zcue, img);
 		} else if (!_tcsicmp (ext, _T("mds"))) {
 			parsemds (cdu, zcue, img);
-#ifdef WITH_CHD
+#if defined(WITH_CHD) || defined(FSUAE)
 		} else if (!_tcsicmp (ext, _T("chd"))) {
 			if (oldcurdir[0])
 				my_setcurrentdir (oldcurdir, NULL);
@@ -1974,6 +2080,10 @@ static void unload_image (struct cdunit *cdu)
 		xfree (t->subdata);
 		xfree (t->extrainfo);
 	}
+#ifdef FSUAE
+	cdchd_close (cdu->chd);
+	cdu->chd = NULL;
+#endif
 #ifdef WITH_CHD
 	cdrom_close (cdu->chd_cdf);
 	cdu->chd_cdf = NULL;
