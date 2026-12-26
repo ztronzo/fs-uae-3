@@ -75,15 +75,16 @@ int amiga_set_min_first_line(int line, int ntsc) {
     return 0;
 }
 
-int amiga_get_cpu_speed_step(int step) {
-    static const int steps[AMIGA_CPU_SPEED_STEPS] = {
-        1, 2, 3, 4, 6, 8, 10, 12, 15, 20,
-        25, 30, 35, 40, 50, 60, 80, 100, 150, 200
-    };
-    return step >= 1 && step <= AMIGA_CPU_SPEED_STEPS ? steps[step - 1] : 0;
+extern "C" int fsuae_get_pointer(int *x, int *y);
+extern int g_fsuae_mouse_moved[2];
+
+int amiga_get_pointer(int *x, int *y, int *mouse_x, int *mouse_y) {
+    *mouse_x = g_fsuae_mouse_moved[0];
+    *mouse_y = g_fsuae_mouse_moved[1];
+    return fsuae_get_pointer(x, y);
 }
 
-double amiga_get_cpu_speed(void) {
+int amiga_can_change_cpu_throttle(void) {
     static bool can_change;
     if (currprefs.cpu_cycle_exact) {
         return 0;
@@ -91,13 +92,15 @@ double amiga_get_cpu_speed(void) {
     if (currprefs.cachesize || currprefs.m68k_speed_throttle != 0) {
         can_change = true;
     }
-    if (!can_change) {
-        return 0;
-    }
-    if (currprefs.m68k_speed < 0) {
+    return can_change;
+}
+
+double amiga_get_cpu_throttle(void) {
+    /* Already the new one when it was changed in this frame. */
+    if (changed_prefs.m68k_speed < 0) {
         return -1;
     }
-    return (1000.0 + currprefs.m68k_speed_throttle) / 1000.0;
+    return changed_prefs.m68k_speed_throttle;
 }
 
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value) {

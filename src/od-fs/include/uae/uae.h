@@ -15,14 +15,17 @@ void uae_clipboard_update(void);
 void uae_set_uaem_write_flags_from_string(const char *flags);
 
 int amiga_get_vsync_counter();
-/* The speed of the CPU, which can be changed while it runs with the event
- * INPUTEVENT_UAE_CPU_SPEED: its state is the number of the step from 1. */
-#define AMIGA_CPU_SPEED_STEPS 20
+/* Once per frame: where sprite 0 was in lores pixels and lines, and how far
+ * the mouse in port 0 has moved so far. Returns 0 without a sprite. */
+int amiga_get_pointer(int *x, int *y, int *mouse_x, int *mouse_y);
+/* The CPU throttle can be changed while the Amiga runs with the event
+ * INPUTEVENT_UAE_CPU_SPEED: its state is how many thousands to add. */
 #define AMIGA_CPU_SPEED_MAX 100
-int amiga_get_cpu_speed_step(int step);
-/* Times the normal speed, 0 when it cannot be changed (cycle-exact, or
- * neither a throttle nor JIT is used), -1 for as fast as possible. */
-double amiga_get_cpu_speed(void);
+#define AMIGA_CPU_THROTTLE_LIMIT 200000
+/* uae_cpu_throttle, or -1 for as fast as possible. */
+double amiga_get_cpu_throttle(void);
+/* False when cycle-exact, or when neither a throttle nor JIT is used. */
+int amiga_can_change_cpu_throttle(void);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
  * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value);

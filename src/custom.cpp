@@ -5830,6 +5830,21 @@ static void SPRxCTLPOS(int num)
 	sprstartstop (s);
 }
 
+#ifdef FSUAE
+/* Only watched, to know how far the game moves its pointer. */
+static bool fsuae_pointer_seen;
+static int fsuae_pointer_x, fsuae_pointer_y;
+
+extern "C" int fsuae_get_pointer (int *x, int *y)
+{
+	bool seen = fsuae_pointer_seen;
+	*x = fsuae_pointer_x;
+	*y = fsuae_pointer_y;
+	fsuae_pointer_seen = false;
+	return seen;
+}
+#endif
+
 static void SPRxCTL_1(uae_u16 v, int num, int hpos)
 {
 	if (hpos >= maxhpos - 2 && sprctl[num] != v && vpos < maxvpos - 1) {
@@ -5843,6 +5858,18 @@ static void SPRxCTL_1(uae_u16 v, int num, int hpos)
 	sprctl[num] = v;
 	spr_arm (num, 0);
 	SPRxCTLPOS (num);
+#ifdef FSUAE
+	if (num == 0 && !fsuae_pointer_seen) {
+		/* The first place of sprite 0 in the frame: usually the pointer. */
+		int y = (sprpos[0] >> 8) | ((v & 4) << 6);
+		int x = ((sprpos[0] & 0xff) << 1) | (v & 1);
+		if (y >= 20 && y < maxvpos && x >= 0x40) {
+			fsuae_pointer_seen = true;
+			fsuae_pointer_x = x;
+			fsuae_pointer_y = y;
+		}
+	}
+#endif
 
 #if SPRITE_DEBUG > 0
 	struct sprite *s = &spr[num];

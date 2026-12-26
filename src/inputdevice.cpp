@@ -8913,12 +8913,15 @@ int amiga_find_input_event_for_key(int key)
 
 }
 
+int g_fsuae_mouse_moved[2];
+
 int amiga_handle_input_event (int nr, int state, int max,
         int autofire, bool canstopplayback, bool playbackevent)
 {
     switch (nr) {
     case INPUTEVENT_MOUSE1_HORIZ:
     case INPUTEVENT_MOUSE1_VERT:
+        g_fsuae_mouse_moved[nr == INPUTEVENT_MOUSE1_VERT] += state;
         if (mouse_port[0] == 0 && g_amiga_allow_auto_mouse_mode) {
             if (g_requested_port_modes[0] == AMIGA_JOYPORT_DJOY || g_requested_port_modes[0] == AMIGA_JOYPORT_CD32JOY) {
                 /* Require a bit more than the minimum registered motion

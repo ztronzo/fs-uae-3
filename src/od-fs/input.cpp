@@ -46,10 +46,16 @@ static int handle_custom_action(int action, int state)
                 changed_prefs.m68k_speed_throttle = 0;
                 config_changed = 1;
             }
-        } else if (amiga_get_cpu_speed_step(state)) {
+        } else if (state) {
+            double throttle = amiga_get_cpu_throttle();
+            throttle = (throttle < 0 ? 0 : throttle) + state * 1000.0;
+            if (throttle < 0) {
+                throttle = 0;
+            } else if (throttle > AMIGA_CPU_THROTTLE_LIMIT) {
+                throttle = AMIGA_CPU_THROTTLE_LIMIT;
+            }
             changed_prefs.m68k_speed = 0;
-            changed_prefs.m68k_speed_throttle =
-                (amiga_get_cpu_speed_step(state) - 1) * 1000.0;
+            changed_prefs.m68k_speed_throttle = throttle;
             config_changed = 1;
         }
         return 1;

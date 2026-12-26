@@ -82,6 +82,8 @@ typedef struct fs_uae_input_port {
 
 extern fs_uae_input_port g_fs_uae_input_ports[FS_UAE_NUM_INPUT_PORTS];
 bool fs_uae_light_pen_in_config(int port);
+/* Once per frame, for the option mouse_calibration. */
+void fs_uae_calibrate_mouse(void);
 void fs_uae_read_override_actions_for_port(int port);
 
 void fs_uae_reconfigure_input_ports_amiga();

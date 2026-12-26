@@ -300,16 +300,6 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         }
     }
 
-    if (action == INPUTEVENT_UAE_CPU_SPEED) {
-        int speed = amiga_get_cpu_speed_step(state);
-        if (speed) {
-            fs_emu_warning(_("CPU speed: %d x (uae_cpu_throttle = %d)"), speed,
-                           (speed - 1) * 1000);
-        } else if (state == AMIGA_CPU_SPEED_MAX && !fs_emu_netplay_enabled()) {
-            fs_emu_warning(_("CPU speed: maximum"));
-        }
-    }
-
     if (action == INPUTEVENT_SPC_ENTERDEBUGGER && fs_emu_netplay_enabled()) {
         /* Would stop the game of every player. */
         return;
@@ -404,6 +394,16 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         fs_uae_record_input_event(line, action, state);
     }
     amiga_send_input_event(action, state);
+
+    if (action == INPUTEVENT_UAE_CPU_SPEED && state) {
+        double throttle = amiga_get_cpu_throttle();
+        if (throttle < 0) {
+            fs_emu_warning(_("CPU throttle: maximum"));
+        } else {
+            fs_emu_warning("uae_cpu_throttle = %.1f", throttle);
+        }
+        fs_emu_menu_update_current();
+    }
 
     if (load_state) {
 #ifdef WITH_LUA
@@ -538,6 +538,7 @@ static void event_handler(int line)
     //printf("event_handler frame=%d\n", frame);
 
     fs_uae_record_frame(g_fs_uae_frame);
+    fs_uae_calibrate_mouse();
     if (g_mode_watch_enabled) {
         check_mode_watch();
     }

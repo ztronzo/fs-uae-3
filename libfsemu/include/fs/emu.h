@@ -204,6 +204,11 @@ void fs_emu_configure_mouse(const char *name, int horiz, int vert, int left,
  * the port is a mouse. */
 void fs_emu_configure_mouse_wheel(const char *name, int port);
 
+/* Option mouse_calibration: how many pixels of the emulated picture the
+ * pointer moves for one mouse step, so that it moves as far on the screen as
+ * the pointer of the computer. 0 is off. */
+void fs_emu_set_mouse_calibration(double pixels_x, double pixels_y);
+
 
 typedef int (*fs_emu_checksum_function)(void);
 void fs_emu_set_state_check_function(fs_emu_checksum_function function);

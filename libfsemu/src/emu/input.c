@@ -1857,9 +1857,25 @@ static int g_fs_emu_mouse_speed = 100;
 #define MAX_MICE 2
 #define MAX_MICE_AXES 2
 
+#include <fs/emu/hacks.h>
+
+static double g_mouse_calibration[MAX_MICE_AXES];
+
+void fs_emu_set_mouse_calibration(double pixels_x, double pixels_y)
+{
+    g_mouse_calibration[0] = pixels_x;
+    g_mouse_calibration[1] = pixels_y;
+}
+
 static void adjust_mouse_movement(int mouse, int axis, int *movement) {
     static double fract[MAX_MICE][MAX_MICE_AXES];
     double d = *movement * g_fs_emu_mouse_speed / 100.0;
+    double pixels = g_mouse_calibration[axis];
+    double scale = axis ? fs_emu_video_scale_y : fs_emu_video_scale_x;
+    if (pixels > 0 && scale > 0) {
+        /* Pixels of the screen to pixels of the picture to mouse steps. */
+        d = d * scale / pixels;
+    }
     int v = (int)d;
     fract[mouse][axis] += d - v;
     int diff = (int) fract[mouse][axis];

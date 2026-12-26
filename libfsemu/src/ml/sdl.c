@@ -41,6 +41,7 @@
 #define FSE_INTERNAL_API
 #include <fs/emu/input.h>
 #include <fs/emu/monitor.h>
+#include <fs/emu/options.h>
 #include <fs/emu/video.h>
 #include "ml_internal.h"
 
@@ -663,6 +664,12 @@ int fs_ml_video_create_window(const char *title)
     SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, "1");
 #endif
 
+#ifdef SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE
+    if (fs_config_get_boolean(OPTION_MOUSE_CALIBRATION) == 1) {
+        /* The speed and acceleration of the computer's own pointer. */
+        SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
+    }
+#endif
     SDL_Init(SDL_INIT_VIDEO);
 
     SDL_version cversion, lversion;
