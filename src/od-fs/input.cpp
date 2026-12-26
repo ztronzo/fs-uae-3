@@ -36,6 +36,23 @@ static int handle_custom_action(int action, int state)
     }
 
     switch(action) {
+    case INPUTEVENT_UAE_CPU_SPEED:
+        if (currprefs.cpu_cycle_exact) {
+            return 1;
+        }
+        if (state == AMIGA_CPU_SPEED_MAX) {
+            if (!uae_deterministic_mode()) {
+                changed_prefs.m68k_speed = -1;
+                changed_prefs.m68k_speed_throttle = 0;
+                config_changed = 1;
+            }
+        } else if (amiga_get_cpu_speed_step(state)) {
+            changed_prefs.m68k_speed = 0;
+            changed_prefs.m68k_speed_throttle =
+                (amiga_get_cpu_speed_step(state) - 1) * 1000.0;
+            config_changed = 1;
+        }
+        return 1;
 #ifdef PROWIZARD
     case INPUTEVENT_UAE_MODULE_RIPPER:
         if (state) {

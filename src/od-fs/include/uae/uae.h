@@ -15,6 +15,14 @@ void uae_clipboard_update(void);
 void uae_set_uaem_write_flags_from_string(const char *flags);
 
 int amiga_get_vsync_counter();
+/* The speed of the CPU, which can be changed while it runs with the event
+ * INPUTEVENT_UAE_CPU_SPEED: its state is the number of the step from 1. */
+#define AMIGA_CPU_SPEED_STEPS 20
+#define AMIGA_CPU_SPEED_MAX 100
+int amiga_get_cpu_speed_step(int step);
+/* Times the normal speed, 0 when it cannot be changed (cycle-exact, or
+ * neither a throttle nor JIT is used), -1 for as fast as possible. */
+double amiga_get_cpu_speed(void);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
  * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value);

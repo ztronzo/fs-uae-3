@@ -5438,6 +5438,11 @@ void m68k_go (int may_quit)
 				currprefs.m68k_speed = changed_prefs.m68k_speed;
 				currprefs.m68k_speed_throttle = changed_prefs.m68k_speed_throttle;
 				update_68k_cycles();
+#if defined(FSUAE) && defined(JIT)
+				/* The speed is part of the compiled code. */
+				if (currprefs.cachesize)
+					flush_icache_hard (0, 3);
+#endif
 			}
 			cpu_prefs_changed_flag = 0;
 		}

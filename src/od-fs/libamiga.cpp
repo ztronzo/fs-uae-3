@@ -75,6 +75,31 @@ int amiga_set_min_first_line(int line, int ntsc) {
     return 0;
 }
 
+int amiga_get_cpu_speed_step(int step) {
+    static const int steps[AMIGA_CPU_SPEED_STEPS] = {
+        1, 2, 3, 4, 6, 8, 10, 12, 15, 20,
+        25, 30, 35, 40, 50, 60, 80, 100, 150, 200
+    };
+    return step >= 1 && step <= AMIGA_CPU_SPEED_STEPS ? steps[step - 1] : 0;
+}
+
+double amiga_get_cpu_speed(void) {
+    static bool can_change;
+    if (currprefs.cpu_cycle_exact) {
+        return 0;
+    }
+    if (currprefs.cachesize || currprefs.m68k_speed_throttle != 0) {
+        can_change = true;
+    }
+    if (!can_change) {
+        return 0;
+    }
+    if (currprefs.m68k_speed < 0) {
+        return -1;
+    }
+    return (1000.0 + currprefs.m68k_speed_throttle) / 1000.0;
+}
+
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value) {
     addrbank *bank = &get_mem_bank(address);
     if (!(bank->flags & ABFLAG_RAM) || !valid_address(address, size)) {

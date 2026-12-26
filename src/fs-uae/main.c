@@ -300,6 +300,16 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         }
     }
 
+    if (action == INPUTEVENT_UAE_CPU_SPEED) {
+        int speed = amiga_get_cpu_speed_step(state);
+        if (speed) {
+            fs_emu_warning(_("CPU speed: %d x (uae_cpu_throttle = %d)"), speed,
+                           (speed - 1) * 1000);
+        } else if (state == AMIGA_CPU_SPEED_MAX && !fs_emu_netplay_enabled()) {
+            fs_emu_warning(_("CPU speed: maximum"));
+        }
+    }
+
     if (action == INPUTEVENT_SPC_ENTERDEBUGGER && fs_emu_netplay_enabled()) {
         /* Would stop the game of every player. */
         return;

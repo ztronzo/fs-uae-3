@@ -18,6 +18,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Option joystick_port_N_mode_watch: the mode of a port follows the game's own controller setting in its memory.
 - Light pens and light guns work: joystick_port_N_mode = light pen or light gun, moved with the mouse. The pen no longer runs away, and the position the game reads is where the crosshair is.
 - AGA: each playfield scrolls by half pixels by itself. The half pixels of playfield 1 also moved playfield 2, and those of playfield 2 were ignored (rows of the picture shifted by a pixel, for example the background in Worms: The Director's Cut).
+- The CPU speed can be changed in the menu while the Amiga runs, when a CPU throttle or JIT is used. In net play it changes for every player at the same time.
 - Saved state 0 (load_state = 0, action_save_state_0 and action_restore_state_0): for front-ends, so that no state of the player is overwritten.
 - Options joystick_port_N_mouse_wheel_up and joystick_port_N_mouse_wheel_down: assign an input action to the wheel of the mouse in port N. The wheel also moves in the menu.
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.

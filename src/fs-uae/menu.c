@@ -1136,6 +1136,57 @@ static int media_options_menu_function(
     return FS_EMU_MENU_RESULT_MENU;
 }
 
+static int cpu_speed_function(fs_emu_menu_item *menu_item, void **result_data)
+{
+    fs_emu_queue_action(INPUTEVENT_UAE_CPU_SPEED,
+                        fs_emu_menu_item_get_idata(menu_item));
+    /* The menu stays, to try the next one. */
+    return FS_EMU_MENU_RESULT_NONE;
+}
+
+static int cpu_speed_menu_function(fs_emu_menu_item *menu_item,
+                                   void **result_data)
+{
+    fs_emu_menu *menu = fs_emu_menu_new();
+    double speed = amiga_get_cpu_speed();
+    add_menu_item(menu, _("CPU Speed"), FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
+    menu->index = 1;
+    for (int i = 1; i <= AMIGA_CPU_SPEED_STEPS; i++) {
+        char *title = g_strdup_printf("%d x", amiga_get_cpu_speed_step(i));
+        fs_emu_menu_item *item = add_menu_item(
+            menu, title, FS_EMU_MENU_ITEM_TYPE_ITEM, cpu_speed_function);
+        g_free(title);
+        fs_emu_menu_item_set_idata(item, i);
+        if (speed >= amiga_get_cpu_speed_step(i)) {
+            menu->index = i;
+        }
+    }
+    /* Not the same for every player in net play. */
+    if (!fs_emu_netplay_enabled()) {
+        fs_emu_menu_item *item = add_menu_item(
+            menu, _("Maximum"), FS_EMU_MENU_ITEM_TYPE_ITEM, cpu_speed_function);
+        fs_emu_menu_item_set_idata(item, AMIGA_CPU_SPEED_MAX);
+        if (speed < 0) {
+            menu->index = AMIGA_CPU_SPEED_STEPS + 1;
+        }
+    }
+    *result_data = menu;
+    return FS_EMU_MENU_RESULT_MENU;
+}
+
+static void add_cpu_speed_item(fs_emu_menu *menu)
+{
+    double speed = amiga_get_cpu_speed();
+    if (speed == 0) {
+        return;
+    }
+    char *title = speed < 0 ? g_strdup(_("CPU Speed: Maximum")) :
+        g_strdup_printf(_("CPU Speed: %g x"), speed);
+    add_menu_item(menu, title, FS_EMU_MENU_ITEM_TYPE_MENU,
+                  cpu_speed_menu_function);
+    g_free(title);
+}
+
 static void update_main_menu(fs_emu_menu *menu)
 {
     fs_emu_log("update_main_menu\n");
@@ -1158,6 +1209,7 @@ static void update_main_menu(fs_emu_menu *menu)
                   FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
     add_menu_item(menu, _("Reset Amiga"), FS_EMU_MENU_ITEM_TYPE_ITEM,
                   reset_menu_function);
+    add_cpu_speed_item(menu);
 
     /* All ports in use. The disabled ones are under More. */
     add_menu_item(menu, _("Input Options"),
