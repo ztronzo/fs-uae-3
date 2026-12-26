@@ -141,6 +141,11 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         }
     }
 
+    if (action == INPUTEVENT_SPC_ENTERDEBUGGER && fs_emu_netplay_enabled()) {
+        /* Would stop the game of every player. */
+        return;
+    }
+
 #if 0
     g_fs_uae_last_input_event = input_event;
     g_fs_uae_last_input_event_state = state;

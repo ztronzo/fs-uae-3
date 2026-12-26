@@ -6,4 +6,8 @@ In order to be able to use F12+D to enter the (console) debugger, you need
 to have set this option first. This is to avoid people getting accidentally
 stuck in debugger mode.
 
-This only works if you run FS-UAE from a terminal.
+On Windows, the debugger opens in a window of its own (from FS-UAE 3.3.0). On
+other systems, this only works if you run FS-UAE from a terminal.
+
+The emulation stands still until you continue it: g continues, x also closes
+the window. Do that before you close FS-UAE too. h lists all commands. The debugger is not available in net play.

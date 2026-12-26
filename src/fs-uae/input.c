@@ -435,7 +435,11 @@ static int hotkey_function(int action, int state)
     case FS_UAE_ACTION_ENTER_DEBUGGER:
         if (state) {
             fs_emu_log("hot key: enter debugger\n");
-            if (fs_config_get_boolean("console_debugger") == 1) {
+            if (fs_emu_netplay_enabled()) {
+                fs_emu_warning(_("Not available in net play"));
+            } else if (fs_config_get_boolean("console_debugger") == 1) {
+                /* The mouse is needed in the debugger's window. */
+                fs_emu_set_input_grab(false);
                 fs_emu_warning(_("Activated debugger"));
                 fs_emu_queue_action(INPUTEVENT_SPC_ENTERDEBUGGER, 1);
             } else {

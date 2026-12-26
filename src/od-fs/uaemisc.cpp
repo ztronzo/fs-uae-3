@@ -11,6 +11,10 @@
 #include "uae/fs.h"
 #include "../od-win32/debug_win32.h"
 
+#ifdef WINDOWS
+#include <windows.h>
+#endif
+
 #ifndef PICASSO96
 // just to make ncr_scsi compile. it will not work, of course,
 // so do not try to use functions in ncr_scsi
@@ -127,6 +131,47 @@ TCHAR console_getch (void) {
     return 0;
 }
 
+#ifdef WINDOWS
+
+/* FS-UAE is not a console program on Windows, so the debugger needs a console
+ * window of its own. */
+static bool g_console_allocated;
+
+void close_console (void) {
+    if (!g_console_allocated) {
+        return;
+    }
+    g_console_allocated = false;
+    freopen("NUL", "w", stdout);
+    freopen("NUL", "r", stdin);
+    FreeConsole();
+}
+
+extern void activate_console (void) {
+    if (!g_console_allocated && GetConsoleWindow() == NULL) {
+        if (!AllocConsole()) {
+            write_log("Could not open a console window (error %d)\n",
+                      (int) GetLastError());
+            return;
+        }
+        g_console_allocated = true;
+        freopen("CONIN$", "r", stdin);
+        freopen("CONOUT$", "w", stdout);
+        SetConsoleTitleA("FS-UAE debugger (h = help, x = continue)");
+        /* Ctrl+C and the close button would end FS-UAE without saving. */
+        SetConsoleCtrlHandler(NULL, TRUE);
+        HMENU menu = GetSystemMenu(GetConsoleWindow(), FALSE);
+        if (menu != NULL) {
+            DeleteMenu(menu, SC_CLOSE, MF_BYCOMMAND);
+        }
+    }
+    if (g_console_allocated) {
+        SetForegroundWindow(GetConsoleWindow());
+    }
+}
+
+#else
+
 void close_console (void) {
     STUB("");
 }
@@ -134,6 +179,8 @@ void close_console (void) {
 extern void activate_console (void) {
     STUB("");
 }
+
+#endif
 
 bool console_isch (void)
 {
