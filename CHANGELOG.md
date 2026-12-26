@@ -2,7 +2,7 @@
 
 The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 3.3.0 (unreleased)
+## 3.3b (3.3.0 with the changes for AmigaLive, unreleased)
 
 ### Added
 

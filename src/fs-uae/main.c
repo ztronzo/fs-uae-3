@@ -1093,7 +1093,7 @@ static const char *overlay_names[] = {
 #define ARCH_NAME_2 "?"
 #endif
 
-#define COPYRIGHT_NOTICE "FS-UAE %s (Built for %s %s)\n" \
+#define COPYRIGHT_NOTICE "FS-UAE " FSUAE_EDITION " (%s, built for %s %s)\n" \
 "Copyright 1995-2002 Bernd Schmidt, 1999-2017 Toni Wilen,\n" \
 "2003-2007 Richard Drummond, 2006-2011 Mustafa 'GnoStiC' Tufan,\n" \
 "2011-2026 Frode Solheim, and contributors.\n" \

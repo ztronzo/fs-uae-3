@@ -19,6 +19,10 @@ const char *fsuae_buildinfo_get_version_string(void);
 // Who made the build, such as "Unofficial build".
 const char *fsuae_buildinfo_get_origin(void);
 
+// The name of this modified FS-UAE for people: FS-UAE 3.3 with the changes for AmigaLive. The version
+// above stays in the form that the dist scripts check.
+#define FSUAE_EDITION "3.3b"
+
 // Prints the build header to stdout and logs it (to the log file, at its top when called first).
 void fsuae_buildinfo_log_header(void);
 

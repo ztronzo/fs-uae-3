@@ -57,6 +57,7 @@
 // the version, Origin, Commit and Triplet lines; keep their form.
 static const char g_build_header[] =
     FSUAE_VERSION_STRING "\n"
+    "  Edition: " FSUAE_EDITION " (AmigaLive)\n"
     "  Origin: " FSUAE_BUILD_ORIGIN "\n"
     "  Commit: " FSUAE_BUILD_COMMIT "\n"
     "  Build date: " FSUAE_BUILD_DATE "\n"
