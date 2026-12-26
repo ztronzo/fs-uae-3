@@ -48,7 +48,11 @@ static int handle_custom_action(int action, int state)
             }
         } else if (state) {
             double throttle = amiga_get_cpu_throttle();
-            throttle = (throttle < 0 ? 0 : throttle) + state * 1000.0;
+            int units = state == AMIGA_CPU_SPEED_AUTO ? -2 :
+                state == AMIGA_CPU_SPEED_AUTO_10 ? -10 :
+                state == AMIGA_CPU_SPEED_AUTO_50 ? -50 : state;
+            throttle = (throttle < 0 ? 0 : throttle) +
+                units * (double) AMIGA_CPU_THROTTLE_UNIT;
             if (throttle < 0) {
                 throttle = 0;
             } else if (throttle > AMIGA_CPU_THROTTLE_LIMIT) {

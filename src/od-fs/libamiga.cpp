@@ -84,6 +84,10 @@ int amiga_get_pointer(int *x, int *y, int *mouse_x, int *mouse_y) {
     return fsuae_get_pointer(x, y);
 }
 
+int amiga_is_warp_mode(void) {
+    return currprefs.turbo_emulation != 0;
+}
+
 int amiga_can_change_cpu_throttle(void) {
     static bool can_change;
     if (currprefs.cpu_cycle_exact) {

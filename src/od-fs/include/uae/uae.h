@@ -19,13 +19,19 @@ int amiga_get_vsync_counter();
  * the mouse in port 0 has moved so far. Returns 0 without a sprite. */
 int amiga_get_pointer(int *x, int *y, int *mouse_x, int *mouse_y);
 /* The CPU throttle can be changed while the Amiga runs with the event
- * INPUTEVENT_UAE_CPU_SPEED: its state is how many thousands to add. */
+ * INPUTEVENT_UAE_CPU_SPEED: its state is how many times 200 to add. */
+#define AMIGA_CPU_THROTTLE_UNIT 200
 #define AMIGA_CPU_SPEED_MAX 100
+/* This and below: 2, 10 or 50 units less, not chosen by a player. */
+#define AMIGA_CPU_SPEED_AUTO -100
+#define AMIGA_CPU_SPEED_AUTO_10 -101
+#define AMIGA_CPU_SPEED_AUTO_50 -102
 #define AMIGA_CPU_THROTTLE_LIMIT 200000
 /* uae_cpu_throttle, or -1 for as fast as possible. */
 double amiga_get_cpu_throttle(void);
 /* False when cycle-exact, or when neither a throttle nor JIT is used. */
 int amiga_can_change_cpu_throttle(void);
+int amiga_is_warp_mode(void);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
  * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value);

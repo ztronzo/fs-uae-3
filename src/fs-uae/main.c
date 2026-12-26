@@ -16,6 +16,7 @@
 #include <fs/data.h>
 #include <fs/emu.h>
 #include <fs/emu/audio.h>
+#include <fs/emu/options.h>
 #include <fs/emu/path.h>
 #include <fs/emu/video.h>
 #include <fs/glib.h>
@@ -274,6 +275,110 @@ int g_fs_uae_last_input_event = 0;
 int g_fs_uae_last_input_event_state = 0;
 int g_fs_uae_state_number = 0;
 
+
+static int g_throttle_lowered_frame;
+
+/* Is this computer fast enough? busy is how long the last frame took, in
+ * microseconds, without the time spent waiting for the next one: for the
+ * clock, or for the server in net play. So a slow connection does not count. */
+static void check_speed(int64_t busy)
+{
+    static int warning = -1;
+    static int lower;
+    static int64_t total;
+    static int frames;
+    static int slow_seconds;
+    static int skip = 500;
+    static int last_warning;
+    static bool lowering;
+    static int steps;
+    static int units;
+    static double busy_before;
+
+    if (warning == -1) {
+        warning = fs_config_get_boolean(OPTION_SPEED_WARNING) != 0;
+        lower = fs_config_get_boolean(OPTION_CPU_THROTTLE_AUTO) == 1;
+    }
+    if (g_throttle_lowered_frame &&
+            g_fs_uae_frame - g_throttle_lowered_frame > 200) {
+        g_throttle_lowered_frame = 0;
+        fs_emu_warning("uae_cpu_throttle = %.1f", amiga_get_cpu_throttle());
+    }
+    if (!warning && !lower) {
+        return;
+    }
+    double throttle = amiga_get_cpu_throttle();
+    /* As fast as possible uses all the time there is, warp mode too. A very
+     * long frame is a file being loaded, or the computer being busy. */
+    if (throttle < 0 || amiga_is_warp_mode() || busy > 250000) {
+        total = frames = slow_seconds = 0;
+        return;
+    }
+    if (skip > 0) {
+        skip -= 1;
+        return;
+    }
+    total += busy;
+    frames += 1;
+    int rate = (int) (fs_emu_get_video_frame_rate() + 0.5);
+    if (rate < 1 || frames < rate) {
+        return;
+    }
+    /* Once per second: how much of the time of a frame is needed. */
+    double needed = (double) total / frames * rate / 1000000.0;
+    total = frames = 0;
+    slow_seconds = needed > 1.01 ? slow_seconds + 1 : 0;
+
+    bool can_lower = throttle >= 1000 && amiga_can_change_cpu_throttle();
+    if (lowering) {
+        /* Until there is a little to spare. */
+        if (needed < 0.95 || !can_lower) {
+            lowering = false;
+        } else if (steps == 10 && needed > busy_before * 0.98) {
+            /* It is not the CPU of the Amiga that needs the time. */
+            fs_log("[SPEED] A lower CPU throttle does not help\n");
+            for (; units > 0; units -= 50) {
+                fs_emu_queue_action(INPUTEVENT_UAE_CPU_SPEED, MIN(units, 50));
+            }
+            lowering = false;
+            lower = false;
+        }
+    } else if (lower && can_lower && slow_seconds >= 3) {
+        fs_log("[SPEED] %.0f%% of the time is needed, lowering the CPU "
+               "throttle\n", needed * 100);
+        lowering = true;
+        steps = units = 0;
+        busy_before = needed;
+    }
+    if (lowering) {
+        /* 400 less, and more at once when it is far too slow. */
+        int state = AMIGA_CPU_SPEED_AUTO;
+        int less = 2;
+        if (needed > 1.5 && throttle >= 20000) {
+            state = AMIGA_CPU_SPEED_AUTO_50;
+            less = 50;
+        } else if (needed > 1.15 && throttle >= 4000) {
+            state = AMIGA_CPU_SPEED_AUTO_10;
+            less = 10;
+        }
+        steps += 1;
+        units += less;
+        fs_emu_queue_action(INPUTEVENT_UAE_CPU_SPEED, state & 0xff);
+        /* Until it has arrived, and JIT has compiled everything again. */
+        skip = 25;
+        return;
+    }
+    if (warning && slow_seconds >= 3 && (last_warning == 0 ||
+            g_fs_uae_frame - last_warning > 60 * rate)) {
+        last_warning = g_fs_uae_frame;
+        fs_emu_warning(_("This PC is too slow for this game (%d of %d fps)"),
+                       (int) (rate / needed), rate);
+        if (can_lower && !lower) {
+            fs_emu_warning(_("Lower CPU Throttle in F12 menu"));
+        }
+    }
+}
+
 void fs_uae_process_input_event(int line, int action, int state, int playback)
 {
     static int first_time = 1;
@@ -397,7 +502,13 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
 
     if (action == INPUTEVENT_UAE_CPU_SPEED && state) {
         double throttle = amiga_get_cpu_throttle();
-        if (throttle < 0) {
+        if ((int8_t) state <= AMIGA_CPU_SPEED_AUTO) {
+            /* Not each step. The result is shown at the end. */
+            if (g_throttle_lowered_frame == 0) {
+                fs_emu_warning(_("Lowering CPU Throttle"));
+            }
+            g_throttle_lowered_frame = g_fs_uae_frame;
+        } else if (throttle < 0) {
             fs_emu_warning(_("CPU throttle: maximum"));
         } else {
             fs_emu_warning("uae_cpu_throttle = %.1f", throttle);
@@ -553,7 +664,10 @@ static void event_handler(int line)
 
     //fs_emu_lua_run_handler("on_fs_uae_frame_start");
 
+    static int64_t frame_started;
+    int64_t busy = frame_started ? fs_emu_monotonic_time() - frame_started : 0;
     fs_emu_wait_for_frame(g_fs_uae_frame);
+    check_speed(busy);
     if (g_fs_uae_frame == 1) {
         if (!fs_emu_netplay_enabled()) {
             if (fs_config_true(OPTION_WARP_MODE)) {
@@ -597,6 +711,7 @@ static void event_handler(int line)
 
     //last_time = fs_emu_monotonic_time();
 
+    frame_started = fs_emu_monotonic_time();
 }
 
 char *g_fs_uae_disk_file_path = NULL;

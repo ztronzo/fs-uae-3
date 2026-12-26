@@ -1170,7 +1170,8 @@ static int cpu_throttle_menu_function(fs_emu_menu_item *menu_item,
         fs_emu_menu_item *item = add_menu_item(
             menu, title, FS_EMU_MENU_ITEM_TYPE_ITEM, cpu_throttle_function);
         g_free(title);
-        fs_emu_menu_item_set_idata(item, steps[i]);
+        fs_emu_menu_item_set_idata(
+            item, steps[i] * 1000 / AMIGA_CPU_THROTTLE_UNIT);
     }
     /* Not the same for every player in net play. */
     if (!fs_emu_netplay_enabled()) {
