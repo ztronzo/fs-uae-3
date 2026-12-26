@@ -561,6 +561,76 @@ static void check_rate_confirmation(const char *text)
     fs_mutex_unlock(g_rate_mutex);
 }
 
+/* Warp mode is switched in the same frame for every player, but the speed is
+ * the server's: it sends one frame at a time. As above, player 1 asks, and the
+ * others only when the server has not confirmed it. */
+
+#define WARP_PLAYER_TIME (2 * 1000000)
+#define WARP_FPS_DEFAULT 250
+
+static bool g_warp_confirmed = false;
+static int64_t g_warp_confirmed_time = 0;
+
+void fs_emu_netplay_update_warp(bool warp)
+{
+    static int fps = -1;
+    static bool current = false;
+    static bool handled = false;
+    static int64_t current_since = 0;
+
+    if (warp == current && warp == handled) {
+        return;
+    }
+    if (fps == -1) {
+        fps = fs_config_get_int_clamped(OPTION_NETPLAY_WARP_FPS, 0, 1000);
+        if (fps == FS_CONFIG_NONE) {
+            fps = WARP_FPS_DEFAULT;
+        }
+    }
+    if (fps <= 60 || g_rate_mutex == NULL || !fs_emu_netplay_connected()) {
+        return;
+    }
+    int64_t now = fs_emu_monotonic_time();
+    if (warp != current) {
+        current = warp;
+        current_since = now;
+    }
+    if (warp == handled) {
+        return;
+    }
+    fs_mutex_lock(g_rate_mutex);
+    bool confirmed = g_warp_confirmed == warp &&
+            g_warp_confirmed_time >= current_since - 1000000;
+    bool ntsc = g_rate_current == 60;
+    fs_mutex_unlock(g_rate_mutex);
+    if (confirmed) {
+        handled = warp;
+    } else if (now - current_since >=
+               MAX(0, g_fs_emu_netplay_player) * WARP_PLAYER_TIME) {
+        handled = warp;
+        if (warp) {
+            char *text = g_strdup_printf("!FPS %d", fps);
+            fs_emu_netplay_say(text);
+            g_free(text);
+        } else {
+            fs_emu_netplay_say(ntsc ? "!NTSC" : "!PAL");
+        }
+    }
+}
+
+static void check_warp_confirmation(const char *text)
+{
+    bool warp = strncmp(text, "FrameRate set to", 16) == 0;
+    if ((!warp && strncmp(text, "moved server to", 15) != 0) ||
+            g_rate_mutex == NULL) {
+        return;
+    }
+    fs_mutex_lock(g_rate_mutex);
+    g_warp_confirmed = warp;
+    g_warp_confirmed_time = fs_emu_monotonic_time();
+    fs_mutex_unlock(g_rate_mutex);
+}
+
 /* The ports a player has a controller in are only known to that player. They
  * are told to the others with a text message ("!ports 1 3"), which the server
  * passes on like chat, and which is not shown. */
@@ -743,6 +813,7 @@ static void handle_ext_message(int message, int data) {
         }
         *p = '\0';
         check_rate_confirmation(g_text_buffer);
+        check_warp_confirmation(g_text_buffer);
         process_text_message(g_text_buffer, from_player);
         // in case more than max chars of text was sent, read and ignore
         // the rest of the data

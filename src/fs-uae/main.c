@@ -668,6 +668,9 @@ static void event_handler(int line)
     int64_t busy = frame_started ? fs_emu_monotonic_time() - frame_started : 0;
     fs_emu_wait_for_frame(g_fs_uae_frame);
     check_speed(busy);
+#ifdef WITH_NETPLAY
+    fs_emu_netplay_update_warp(amiga_is_warp_mode());
+#endif
     if (g_fs_uae_frame == 1) {
         if (!fs_emu_netplay_enabled()) {
             if (fs_config_true(OPTION_WARP_MODE)) {
@@ -1650,6 +1653,7 @@ int main(int argc, char *argv[])
             fs_config_get_boolean(OPTION_DETERMINISTIC) == 1) {
         deterministic_mode = 1;
     }
+    amiga_set_warp_sound(fs_config_get_boolean(OPTION_WARP_SOUND) != 0);
     if (deterministic_mode) {
         amiga_set_deterministic_mode();
     }

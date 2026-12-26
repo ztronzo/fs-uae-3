@@ -84,6 +84,12 @@ int amiga_get_pointer(int *x, int *y, int *mouse_x, int *mouse_y) {
     return fsuae_get_pointer(x, y);
 }
 
+extern bool g_fsuae_warp_sound;
+
+void amiga_set_warp_sound(int enable) {
+    g_fsuae_warp_sound = enable != 0;
+}
+
 int amiga_is_warp_mode(void) {
     return currprefs.turbo_emulation != 0;
 }

@@ -6,6 +6,7 @@
 #include "gensound.h"
 #include "audio.h"
 #include "uae/fs.h"
+#include <fs/base.h>
 
 int have_sound = 0;
 
@@ -194,12 +195,51 @@ static void send_sound (struct sound_data *sd, uae_u16 *sndbuffer)
 	}
 }
 
+bool g_fsuae_warp_sound = true;
+
+/* In warp mode there is much more sound than time to play it. Parts of about
+ * 60 ms are played at the normal pitch, and what does not fit between them is
+ * left out. Returns false for a buffer which is not to be played. */
+static bool warp_sound_buffer (int16_t *data, int size)
+{
+	const int64_t low = 30 * 1000, high = 90 * 1000;
+	static int64_t end;
+	static bool playing;
+
+	if (!g_fsuae_warp_sound || currprefs.sound_freq <= 0)
+		return false;
+	int frames = size / 4;
+	int64_t length = frames * (int64_t) 1000000 / currprefs.sound_freq;
+	int64_t now = fs_get_monotonic_time ();
+	if (end < now)
+		end = now;
+	int fade = 0;
+	if (!playing) {
+		if (end - now > low)
+			return false;
+		playing = true;
+		fade = 1;
+	} else if (end - now + length >= high) {
+		playing = false;
+		fade = -1;
+	}
+	end += length;
+	/* No clicks where the parts begin and end. */
+	for (int i = 0; fade != 0 && i < frames; i++) {
+		int volume = fade > 0 ? i : frames - 1 - i;
+		data[i * 2] = data[i * 2] * volume / frames;
+		data[i * 2 + 1] = data[i * 2 + 1] * volume / frames;
+	}
+	return true;
+}
+
 void finish_sound_buffer (void)
 {
 	static unsigned long tframe;
 	int bufsize = (uae_u8*)paula_sndbufpt - (uae_u8*)paula_sndbuffer;
 
-	if (currprefs.turbo_emulation) {
+	if (currprefs.turbo_emulation &&
+			!warp_sound_buffer ((int16_t *) paula_sndbuffer, bufsize)) {
 		paula_sndbufpt = paula_sndbuffer;
 		return;
 	}

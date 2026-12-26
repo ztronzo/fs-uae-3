@@ -32,6 +32,8 @@ double amiga_get_cpu_throttle(void);
 /* False when cycle-exact, or when neither a throttle nor JIT is used. */
 int amiga_can_change_cpu_throttle(void);
 int amiga_is_warp_mode(void);
+/* Sound in warp mode: parts of it, at the normal pitch. */
+void amiga_set_warp_sound(int enable);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
  * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value);

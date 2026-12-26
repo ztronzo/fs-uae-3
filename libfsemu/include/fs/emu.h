@@ -257,6 +257,9 @@ void fs_emu_netplay_say(const char *text);
 /* The Amiga's refresh rate now, for every frame: asks the server for its NTSC
  * or PAL speed when it changes. The first one is what the server has. */
 void fs_emu_netplay_update_refresh_rate(double hz);
+/* Warp mode, for every frame: asks the server to send the frames faster while
+ * it is on, and for the normal speed when it ends. */
+void fs_emu_netplay_update_warp(bool warp);
 /* The ports with one of this computer's controllers (one bit for each), for
  * every frame: the other players are told when it changes. */
 void fs_emu_netplay_update_ports(unsigned int ports);

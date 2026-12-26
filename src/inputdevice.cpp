@@ -8226,7 +8226,12 @@ void warpmode (int mode)
 	}
 	if (currprefs.turbo_emulation) {
 		if (!currprefs.cpu_cycle_exact && !currprefs.blitter_cycle_exact)
+#ifdef FSUAE
+			/* One of 4: still enough for a smooth picture. */
+			changed_prefs.gfx_framerate = currprefs.gfx_framerate = 4;
+#else
 			changed_prefs.gfx_framerate = currprefs.gfx_framerate = 10;
+#endif
 		pause_sound ();
 	} else {
 		resume_sound ();
