@@ -194,7 +194,8 @@ static DWORD WINAPI console_keys_thread(LPVOID) {
             continue;
         }
         bool f12 = key_is_down(VK_F12);
-        bool d = key_is_down('D');
+        /* Shift+F12 is the debugger's shortcut in WinUAE. */
+        bool d = key_is_down('D') || key_is_down(VK_SHIFT);
         if (!ready) {
             ready = !f12 && !d;
             continue;
@@ -203,7 +204,8 @@ static DWORD WINAPI console_keys_thread(LPVOID) {
             continue;
         }
         /* Not before the keys are up, so that the game does not get them. */
-        while (key_is_down(VK_F12) || key_is_down('D')) {
+        while (key_is_down(VK_F12) || key_is_down('D') ||
+                key_is_down(VK_SHIFT)) {
             Sleep(15);
         }
         HANDLE in = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,

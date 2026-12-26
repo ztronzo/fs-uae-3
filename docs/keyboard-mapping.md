@@ -37,6 +37,11 @@ If you have a non-English keyboard, you need to compare your keyboard to an Engl
 
 The Amiga keys are listed in row order, top row first. The listed action names in the table are for use with custom [input mapping](input-mapping.md). The host key name is printed in **bold letters** when the physical location of the host key differs from the Amiga key.
 
+From FS-UAE 3.3.0, a key can also be mapped together with End held, like the special key in WinUAE (the Amiga still gets End itself, as Help), and F11 and F12 can be mapped with Shift, Ctrl or Alt:
+
+    keyboard_key_end_pause = action_warp
+    keyboard_key_shift_f12 = action_enter_debugger
+
 | Amiga Key    | Input Mapping Action      | Default Host Key(s)............ |
 | ------------ | ------------------------- | ------------------------------- |
 | ESC          | `action_key_esc`          | ESCAPE                          |

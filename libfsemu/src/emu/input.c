@@ -84,6 +84,8 @@ static int g_key_modifiers_at_pressed_state[FS_ML_KEY_LAST] = {};
 static int g_modifier_key;
 static bool g_modifier_key_pressed;
 bool g_fs_emu_grab_input_on_mod_release = false;
+/* Actions for a key while End is held (keyboard_key_end_<key>). */
+static int g_end_key_actions[FS_ML_KEY_LAST];
 
 // used to look up start index from select index and vice-versa for menu
 // button emulation (you can simultaneously press start and select instead
@@ -389,6 +391,18 @@ static void map_custom_key_action(
     g_free(config_key);
 }
 
+static void map_custom_end_key_action(const char *key_name, int key_val)
+{
+    if (key_val <= 0 || key_val >= FS_ML_KEY_LAST) {
+        return;
+    }
+    char *config_key = g_strdup_printf("keyboard_key_end_%s", key_name);
+    const char *value = fs_config_get_const_string(config_key);
+    int action = value ? fs_emu_input_action_from_string(value) : 0;
+    g_end_key_actions[key_val] = action > 0 ? action : 0;
+    g_free(config_key);
+}
+
 static void map_custom_keyboard_actions(void)
 {
     fs_log("map_custom_keyboard_actions\n");
@@ -414,6 +428,7 @@ static void map_custom_keyboard_actions(void)
                 FS_ML_KEY_MOD_ALT);
         map_custom_key_action(keyl, k, "alt_", FS_ML_KEY_MOD_ALT);
         map_custom_key_action(keyl, k, "mod_", FS_ML_KEY_MOD_SPECIAL);
+        map_custom_end_key_action(keyl, k);
         free(keyl);
         key++;
         k++;
@@ -1686,6 +1701,58 @@ static void init_input_configs()
     }
 }
 
+/* A key pressed while End is held, as with End as the special key in WinUAE.
+ * Returns true when the key was used here. */
+static bool handle_end_combination(int key_code, int state)
+{
+    static bool end_pressed = false;
+    static int pressed_actions[FS_ML_KEY_LAST];
+
+    if (key_code <= 0 || key_code >= FS_ML_KEY_LAST) {
+        return false;
+    }
+    if (key_code == FS_ML_KEY_END) {
+        end_pressed = state != 0;
+        return false;
+    }
+    if (!state) {
+        int action = pressed_actions[key_code];
+        if (action == 0) {
+            return false;
+        }
+        pressed_actions[key_code] = 0;
+        fs_emu_queue_input_event(action);
+        return true;
+    }
+    if (pressed_actions[key_code] != 0) {
+        /* Key repeat. */
+        return true;
+    }
+    if (!end_pressed || g_end_key_actions[key_code] == 0 ||
+            fs_emu_menu_or_dialog_is_active() || fs_emu_hud_in_chat_mode()) {
+        return false;
+    }
+    pressed_actions[key_code] = g_end_key_actions[key_code];
+    fs_emu_queue_input_event(pressed_actions[key_code] | (1 << 16));
+    return true;
+}
+
+/* F11 and F12 with Shift, Ctrl or Alt, when that has an action of its own. */
+static int special_key_action(int key_code, int key_mod)
+{
+    key_mod &= FS_ML_KEY_MOD_SHIFT | FS_ML_KEY_MOD_CTRL | FS_ML_KEY_MOD_ALT;
+    if (key_mod == 0 || fs_emu_menu_or_dialog_is_active() ||
+            fs_emu_hud_in_chat_mode()) {
+        return 0;
+    }
+    int action = g_input_action_table[key_index(key_code, key_mod, 0)];
+    if (action <= 0 || action >= 65536 ||
+            action == g_input_action_table[key_index(key_code, 0, 0)]) {
+        return 0;
+    }
+    return action;
+}
+
 static int handle_shortcut(fs_ml_event *event)
 {
     //int sym = event->key.keysym.sym;
@@ -1701,8 +1768,15 @@ static int handle_shortcut(fs_ml_event *event)
     static int special_combo = 0;
 
     if (key_code == FS_ML_KEY_F11 || key_code == FS_ML_KEY_F12) {
-        if (state) {
+        if (state && !special_pressed) {
             special_pressed = 1;
+            int action = special_key_action(key_code, key_mod);
+            if (action) {
+                /* Not the menu when the key is released. */
+                special_combo = 1;
+                fs_emu_queue_input_event(action | (1 << 16));
+                fs_emu_queue_input_event(action);
+            }
         }
         // we must check key codes here, not modifiers, since the modifier will
         // be reset now that the keys are unpressed
@@ -1733,6 +1807,10 @@ static int handle_shortcut(fs_ml_event *event)
 
     if (special || key_code == FS_ML_KEY_F11 || key_code == FS_ML_KEY_F12) {
         return 0;
+    }
+
+    if (handle_end_combination(key_code, state)) {
+        return 1;
     }
 
     if (key_code == FS_ML_KEY_TAB && !fs_emu_hud_in_chat_mode() &&
