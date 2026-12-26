@@ -473,6 +473,10 @@ extern TCHAR *setconsolemode (TCHAR *buffer, int maxlen);
 extern void close_console (void);
 extern void reopen_console (void);
 extern void activate_console (void);
+#ifdef FSUAE
+/* The debugger continues the game: its window gets the focus back. */
+extern void console_game_continues (void);
+#endif
 extern void console_out (const TCHAR *);
 extern void console_out_f (const TCHAR *, ...);
 extern void console_flush (void);

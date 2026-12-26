@@ -113,8 +113,18 @@ int console_get_gui (TCHAR *out, int maxlen) {
     return 0;
 }
 
+#ifdef WINDOWS
+static void set_console_waiting(bool waiting);
+#endif
+
 int console_get(TCHAR *in, int maxlen) {
+#ifdef WINDOWS
+    set_console_waiting(true);
+#endif
     TCHAR *res = fgets(in, maxlen, stdin);
+#ifdef WINDOWS
+    set_console_waiting(false);
+#endif
     if (res == NULL) {
         return -1;
     }
@@ -136,6 +146,111 @@ TCHAR console_getch (void) {
 /* FS-UAE is not a console program on Windows, so the debugger needs a console
  * window of its own. */
 static bool g_console_allocated;
+/* The window which was used before the debugger: gets the focus back. */
+static HWND g_window_before_console;
+
+static void size_console(HWND window) {
+    HANDLE out = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                             OPEN_EXISTING, 0, NULL);
+    if (out != INVALID_HANDLE_VALUE) {
+        /* The window cannot be made larger than its text buffer. */
+        COORD largest = GetLargestConsoleWindowSize(out);
+        COORD buffer = { largest.X > 120 ? largest.X : (SHORT) 120, 9000 };
+        SetConsoleScreenBufferSize(out, buffer);
+        SMALL_RECT rect = { 0, 0, 0, 0 };
+        rect.Right = (largest.X < 120 ? largest.X : 120) - 1;
+        rect.Bottom = (largest.Y < 45 ? largest.Y : 45) - 1;
+        SetConsoleWindowInfo(out, TRUE, &rect);
+        CloseHandle(out);
+    }
+    LONG_PTR style = GetWindowLongPtr(window, GWL_STYLE);
+    SetWindowLongPtr(window, GWL_STYLE,
+                     style | WS_MAXIMIZEBOX | WS_THICKFRAME);
+    SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE |
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+/* Set while the debugger waits for a command. */
+static volatile LONG g_console_waiting;
+
+static void set_console_waiting(bool waiting) {
+    InterlockedExchange(&g_console_waiting, waiting ? 1 : 0);
+}
+
+static bool key_is_down(int key) {
+    return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
+/* F12+D opens the debugger, and in its window also continues the game: types
+ * the command g then. */
+static DWORD WINAPI console_keys_thread(LPVOID) {
+    /* F12+D can still be down from opening the debugger. */
+    bool ready = false;
+    while (true) {
+        Sleep(15);
+        if (!g_console_waiting) {
+            ready = false;
+            continue;
+        }
+        bool f12 = key_is_down(VK_F12);
+        bool d = key_is_down('D');
+        if (!ready) {
+            ready = !f12 && !d;
+            continue;
+        }
+        if (!f12 || !d || GetForegroundWindow() != GetConsoleWindow()) {
+            continue;
+        }
+        /* Not before the keys are up, so that the game does not get them. */
+        while (key_is_down(VK_F12) || key_is_down('D')) {
+            Sleep(15);
+        }
+        HANDLE in = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                OPEN_EXISTING, 0, NULL);
+        if (in != INVALID_HANDLE_VALUE) {
+            /* Escape removes what is on the line, such as the d. */
+            const char chars[3] = { 27, 'g', 13 };
+            const WORD keys[3] = { VK_ESCAPE, 'G', VK_RETURN };
+            INPUT_RECORD records[6];
+            memset(records, 0, sizeof(records));
+            for (int i = 0; i < 6; i++) {
+                KEY_EVENT_RECORD *key = &records[i].Event.KeyEvent;
+                records[i].EventType = KEY_EVENT;
+                key->bKeyDown = (i % 2) == 0;
+                key->wRepeatCount = 1;
+                key->wVirtualKeyCode = keys[i / 2];
+                key->uChar.AsciiChar = chars[i / 2];
+            }
+            DWORD written;
+            WriteConsoleInputA(in, records, 6, &written);
+            CloseHandle(in);
+        }
+        ready = false;
+    }
+    return 0;
+}
+
+/* The game continues. */
+void console_game_continues(void) {
+    HWND window = g_window_before_console;
+    g_window_before_console = NULL;
+    if (!g_console_allocated || window == NULL || !IsWindow(window)) {
+        return;
+    }
+    if (IsIconic(window)) {
+        ShowWindow(window, SW_RESTORE);
+    }
+    SetForegroundWindow(window);
+    Sleep(50);
+    if (GetForegroundWindow() == GetConsoleWindow()) {
+        /* Windows did not allow it: with the debugger out of the way, the
+         * window behind it gets the focus. */
+        ShowWindow(GetConsoleWindow(), SW_MINIMIZE);
+        SetForegroundWindow(window);
+    }
+}
 
 void close_console (void) {
     if (!g_console_allocated) {
@@ -148,6 +263,15 @@ void close_console (void) {
 }
 
 extern void activate_console (void) {
+    HWND foreground = GetForegroundWindow();
+    if (g_window_before_console == NULL && foreground != NULL &&
+            foreground != GetConsoleWindow()) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(foreground, &process);
+        if (process == GetCurrentProcessId()) {
+            g_window_before_console = foreground;
+        }
+    }
     if (!g_console_allocated && GetConsoleWindow() == NULL) {
         if (!AllocConsole()) {
             write_log("Could not open a console window (error %d)\n",
@@ -157,15 +281,28 @@ extern void activate_console (void) {
         g_console_allocated = true;
         freopen("CONIN$", "r", stdin);
         freopen("CONOUT$", "w", stdout);
-        SetConsoleTitleA("FS-UAE debugger (h = help, x = continue)");
+        SetConsoleTitleA("FS-UAE debugger (h = help, F12+D or g = continue, x = continue and close)");
         /* Ctrl+C and the close button would end FS-UAE without saving. */
         SetConsoleCtrlHandler(NULL, TRUE);
         HMENU menu = GetSystemMenu(GetConsoleWindow(), FALSE);
         if (menu != NULL) {
             DeleteMenu(menu, SC_CLOSE, MF_BYCOMMAND);
         }
+        size_console(GetConsoleWindow());
+        static bool thread_started = false;
+        if (!thread_started) {
+            thread_started = true;
+            HANDLE thread = CreateThread(
+                NULL, 0, console_keys_thread, NULL, 0, NULL);
+            if (thread != NULL) {
+                CloseHandle(thread);
+            }
+        }
     }
     if (g_console_allocated) {
+        if (IsIconic(GetConsoleWindow())) {
+            ShowWindow(GetConsoleWindow(), SW_RESTORE);
+        }
         SetForegroundWindow(GetConsoleWindow());
     }
 }
@@ -178,6 +315,9 @@ void close_console (void) {
 
 extern void activate_console (void) {
     STUB("");
+}
+
+void console_game_continues(void) {
 }
 
 #endif

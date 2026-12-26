@@ -4989,6 +4989,9 @@ static bool debug_line (TCHAR *input)
 				fill_prefetch ();
 			}
 			deactivate_debugger();
+#ifdef FSUAE
+			console_game_continues ();
+#endif
 			return true;
 
 		case 'x':
@@ -4996,6 +4999,9 @@ static bool debug_line (TCHAR *input)
 				debugger_change(-1);
 			} else {
 				deactivate_debugger();
+#ifdef FSUAE
+				console_game_continues ();
+#endif
 				close_console();
 				return true;
 			}
