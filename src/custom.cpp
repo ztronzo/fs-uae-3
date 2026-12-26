@@ -858,6 +858,7 @@ static void finish_playfield_line (void)
 #endif
 #ifdef AGA
 		|| line_decisions[next_lineno].bplcon4 != thisline_decision.bplcon4
+		|| line_decisions[next_lineno].shdelay != thisline_decision.shdelay
 #endif
 		)
 #endif /* SMART_UPDATE */
@@ -1752,6 +1753,13 @@ STATIC_INLINE void flush_display (int fm)
 }
 
 static void record_color_change(int hpos, int regno, unsigned long value);
+
+static uae_u8 get_shdelay_bits (void)
+{
+	if (!(currprefs.chipset_mask & CSMASK_AGA))
+		return 0;
+	return ((bplcon1 >> 8) & 3) | (((bplcon1 >> 12) & 3) << 2);
+}
 
 static void hack_shres_delay(int hpos)
 {
@@ -3820,6 +3828,7 @@ static void reset_decisions (void)
 #endif
 #ifdef AGA
 	thisline_decision.bplcon4 = bplcon4;
+	thisline_decision.shdelay = get_shdelay_bits ();
 #endif
 	scanlinecount++;
 }
@@ -5364,6 +5373,8 @@ static void BPLCON1 (int hpos, uae_u16 v)
 	decide_fetch_safe (hpos);
 	bplcon1_written = true;
 	bplcon1 = v;
+	if (thisline_decision.plfleft < 0)
+		thisline_decision.shdelay = get_shdelay_bits ();
 	hack_shres_delay(hpos);
 }
 

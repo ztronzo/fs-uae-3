@@ -157,6 +157,13 @@ void fs_uae_read_override_actions_for_port(int port)
 }
 
 static bool g_light_gun[FS_UAE_NUM_INPUT_PORTS];
+static bool g_light_pen_in_config[FS_UAE_NUM_INPUT_PORTS];
+
+bool fs_uae_light_pen_in_config(int port)
+{
+    return port >= 0 && port < FS_UAE_NUM_INPUT_PORTS &&
+            g_light_pen_in_config[port];
+}
 
 static void map_mouse(const char *device_name, int port)
 {
@@ -303,6 +310,7 @@ static void configure_joystick_port(
         } else if (port < 2 && (strcmp(mode_lower, "light pen") == 0 ||
                 strcmp(mode_lower, "light gun") == 0)) {
             p->new_mode = AMIGA_JOYPORT_LIGHTPEN;
+            g_light_pen_in_config[port] = true;
             g_light_gun[port] = strcmp(mode_lower, "light gun") == 0;
             if (g_ascii_strcasecmp(value, "auto") == 0) {
                 strcpy(p->device, "MOUSE");

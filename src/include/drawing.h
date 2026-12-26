@@ -258,6 +258,8 @@ struct decision {
 //#endif
 	uae_u8 nr_planes;
 	uae_u8 bplres;
+	/* AGA: the quarter pixel scroll of the playfields, 2 bits each. */
+	uae_u8 shdelay;
 	bool ehb_seen;
 	bool ham_seen;
 	bool ham_at_start;

@@ -916,14 +916,17 @@ static int input_amiga_menu_function(fs_emu_menu_item *menu_item,
             menu->index = index;
         }
 
-        item = fs_emu_menu_item_new();
-        index++;
-        fs_emu_menu_append_item(menu, item);
-        fs_emu_menu_item_set_title(item, _("Light Pen Mode"));
-        fs_emu_menu_item_set_idata(item, (port << 8) | AMIGA_JOYPORT_LIGHTPEN);
-        fs_emu_menu_item_set_activate_function(item, input_type_function);
-        if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_LIGHTPEN) {
-            menu->index = index;
+        /* Rarely used: only for a port which the configuration gives a pen. */
+        if (fs_uae_light_pen_in_config(port)) {
+            item = fs_emu_menu_item_new();
+            index++;
+            fs_emu_menu_append_item(menu, item);
+            fs_emu_menu_item_set_title(item, _("Light Pen Mode"));
+            fs_emu_menu_item_set_idata(item, (port << 8) | AMIGA_JOYPORT_LIGHTPEN);
+            fs_emu_menu_item_set_activate_function(item, input_type_function);
+            if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_LIGHTPEN) {
+                menu->index = index;
+            }
         }
     }
 

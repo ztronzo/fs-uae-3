@@ -244,6 +244,9 @@ bit fields in the hardware registers.  */
 static int bplehb, bplham, bpldualpf, bpldualpfpri, bpldualpf2of, bplplanecnt, ecsshres;
 static bool issprites;
 static int bplres;
+/* AGA: a lores line of which the playfields scroll by half pixels, each by its
+ * own amount, is drawn as a hires line. */
+static bool halfpixel_line;
 static int plf1pri, plf2pri, bplxor, bpldelay_sh;
 static uae_u32 plf_sprite_mask;
 static int sbasecol[2] = { 16, 16 };
@@ -792,7 +795,7 @@ void record_diw_line (int plfstrt, int first, int last)
 
 STATIC_INLINE int get_shdelay_add(void)
 {
-	if (bplres == RES_SUPERHIRES)
+	if (bplres == RES_SUPERHIRES || halfpixel_line)
 		return 0;
 	int add = bpldelay_sh;
 	add >>= RES_MAX - currprefs.gfx_resolution;
@@ -2377,6 +2380,25 @@ static void pfield_doline (int lineno)
 #endif
 	}
 
+	if (halfpixel_line) {
+		/* Every pixel twice, with the odd planes (playfield 1) and the even
+		 * planes (playfield 2) half a pixel to the right when they have that
+		 * delay. From the end, as it is done in place. */
+		uae_u8 *p = (uae_u8*)data;
+		int delay1 = (dp_for_drawing->shdelay >> 1) & 1;
+		int delay2 = (dp_for_drawing->shdelay >> 3) & 1;
+		int count = wordcount * 32;
+		if (count > MAX_PIXELS_PER_LINE / 2)
+			count = MAX_PIXELS_PER_LINE / 2;
+		for (int i = count - 1; i > 0; i--) {
+			uae_u8 v = p[i], before = p[i - 1];
+			p[2 * i + 1] = v;
+			p[2 * i] = ((delay1 ? before : v) & 0x55) | ((delay2 ? before : v) & 0xaa);
+		}
+		p[1] = p[0];
+		p[0] &= (delay1 ? 0 : 0x55) | (delay2 ? 0 : 0xaa);
+	}
+
 	if (refresh_indicator_buffer && refresh_indicator_height > lineno) {
 		uae_u8 *opline = refresh_indicator_buffer + lineno * MAX_PIXELS_PER_LINE * 2;
 		wordcount *= 32;
@@ -2570,6 +2592,10 @@ static void pfield_expand_dp_bplcon (void)
 	bool pfield_mode_changed = false;
 
 	bplres = dp_for_drawing->bplres;
+	bool ohalfpixel_line = halfpixel_line;
+	halfpixel_line = bplres == RES_LORES && lores_shift == 1 && (dp_for_drawing->shdelay & 0x0a) && !dp_for_drawing->ham_seen;
+	if (halfpixel_line)
+		bplres = RES_HIRES;
 	bplplanecnt = dp_for_drawing->nr_planes;
 	bplham = dp_for_drawing->ham_seen;
 	bplehb = dp_for_drawing->ehb_seen;
@@ -2580,6 +2606,7 @@ static void pfield_expand_dp_bplcon (void)
 	int oecsshres = ecsshres;
 	ecsshres = bplres == RES_SUPERHIRES && (currprefs.chipset_mask & CSMASK_ECS_DENISE) && !(currprefs.chipset_mask & CSMASK_AGA);
 	pfield_mode_changed = oecsshres != ecsshres;
+	pfield_mode_changed |= ohalfpixel_line != halfpixel_line;
 #endif
 
 	plf1pri = dp_for_drawing->bplcon2 & 7;
