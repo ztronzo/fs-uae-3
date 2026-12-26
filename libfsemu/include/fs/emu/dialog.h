@@ -11,6 +11,8 @@ typedef struct fs_emu_dialog {
     char *title;
     char *affirmative;
     char *negative;
+    /* Waiting for the other players in net play: names, pings and chat. */
+    int waiting;
     char *lines[DIALOG_MAX_LINES];
 } fs_emu_dialog;
 

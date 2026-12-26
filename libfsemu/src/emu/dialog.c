@@ -32,6 +32,9 @@
 #endif
 
 #include "font.h"
+#include "hud.h"
+#include "netplay.h"
+#include "libfsemu.h"
 #include "menu.h"
 #include "render.h"
 
@@ -152,9 +155,47 @@ void fs_emu_dialog_handle_action(int action, int state) {
     }
 }
 
+bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
+{
+    if (!g_fs_emu_dialog_mode) {
+        return false;
+    }
+    fs_emu_acquire_gui_lock();
+    fs_emu_dialog *dialog = fs_emu_dialog_get_current();
+    bool waiting = dialog && dialog->waiting;
+    fs_emu_release_gui_lock();
+    if (!waiting) {
+        return false;
+    }
+    if (event->type == FS_ML_TEXTINPUT) {
+        fs_emu_hud_handle_chat_input(event);
+        return true;
+    }
+    int key = event->key.keysym.sym;
+    if (modifiers & (FS_ML_KEY_MOD_CTRL | FS_ML_KEY_MOD_ALT)) {
+        return false;
+    }
+    if (key == FS_ML_KEY_RETURN && g_fs_emu_chat_string[0] == '\0') {
+        /* Nothing was written: the button of the dialog. */
+        return false;
+    }
+    if (key == FS_ML_KEY_RETURN || key == FS_ML_KEY_BACKSPACE) {
+        if (event->type == FS_ML_KEYDOWN) {
+            fs_emu_hud_handle_chat_input(event);
+        }
+        return true;
+    }
+    /* Letters are for the chat only, and not for the menu. */
+    return key >= 32 && key < 127;
+}
+
 void fs_emu_dialog_render() {
     fs_emu_dialog *dialog = fs_emu_dialog_get_current();
     if (!dialog) {
+        return;
+    }
+    if (dialog->waiting) {
+        fse_render_waiting_screen(dialog->title);
         return;
     }
 

@@ -17,6 +17,7 @@
 #include <fs/glib.h>
 #include <fs/thread.h>
 #include <fs/emu/actions.h>
+#include "dialog.h"
 #include "hud.h"
 #include "menu.h"
 #include "netplay.h"
@@ -2097,6 +2098,9 @@ static int input_function(fs_ml_event *event)
                 event->key.keysym.sym, event->type == FS_ML_KEYDOWN)) {
             return 1;
         }
+        if (fse_dialog_handle_chat(event, event_mod(event))) {
+            return 1;
+        }
         if (handle_shortcut(event)) {
             /* Mostly just net play chat and a few special shortcuts. */
             return 1;
@@ -2107,6 +2111,9 @@ static int input_function(fs_ml_event *event)
         }
     }
     else if (event->type == FS_ML_TEXTINPUT) {
+        if (fse_dialog_handle_chat(event, 0)) {
+            return 1;
+        }
         //printf("text: %s\n", event->text.text);
         if (fs_emu_hud_in_chat_mode() && !fs_emu_menu_or_dialog_is_active()) {
             fs_emu_hud_handle_chat_input(event);

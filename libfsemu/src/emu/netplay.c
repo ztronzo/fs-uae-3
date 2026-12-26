@@ -141,13 +141,53 @@ static GQueue* g_input_event_queue;
 
 static fs_emu_dialog* g_waiting_dialog = NULL;
 
+/* Our server tells who is connected before the game starts. Others only do
+ * when it starts, and cannot start without everyone. */
+#define START_WAIT_TIME (12 * 1000000)
+
+static bool g_waiting_info = false;
+static int64_t g_last_join_time = 0;
+
+static int num_connected_players(void)
+{
+    int count = 0;
+    for (int i = 0; i < g_fs_emu_netplay_num_players && i < MAX_PLAYERS;
+            i++) {
+        count += g_fs_emu_players[i].tag[0] != '\0';
+    }
+    return count;
+}
+
+bool fse_netplay_waiting_info(int *connected, int *players, int *start_in)
+{
+    *connected = num_connected_players();
+    *players = g_fs_emu_netplay_num_players;
+    int64_t left = g_last_join_time + START_WAIT_TIME -
+            fs_emu_monotonic_time();
+    *start_in = left > 0 ? (int) ((left + 999999) / 1000000) : 0;
+    return g_waiting_info && g_fs_emu_netplay_num_players > 0;
+}
+
+static void start_without_others(void)
+{
+    int connected, players, start_in;
+    if (fse_netplay_waiting_info(&connected, &players, &start_in) &&
+            connected >= 2 && connected < players && start_in == 0) {
+        fs_emu_send_netplay_message("!start");
+    }
+}
+
 static void show_waiting_dialog() {
     fs_emu_acquire_gui_lock();
     if (g_waiting_dialog) {
+        fs_emu_release_gui_lock();
         return;
     }
     g_waiting_dialog = fs_emu_dialog_create(
-            "Connected To Net Play Server", NULL, "Abort");
+            "Connected to the net play server - the game starts when "
+            "everyone is here", "Start", "Leave");
+    g_waiting_dialog->waiting = 1;
+    g_fs_emu_dialog_waiting = 1;
     //fs_emu_dialog_add_option(dialog, "Abort", 1);
     fs_emu_dialog_set_line(g_waiting_dialog, 0,
             "Waiting for game to start...");
@@ -161,6 +201,8 @@ static void dismiss_waiting_dialog() {
         fs_emu_dialog_dismiss(g_waiting_dialog);
         fs_emu_dialog_destroy(g_waiting_dialog);
         g_waiting_dialog = NULL;
+        g_fs_emu_dialog_waiting = 0;
+        fse_clear_chat_input();
         fs_emu_release_gui_lock();
     }
 }
@@ -426,15 +468,26 @@ int fs_emu_netplay_wait_for_frame(int frame) {
             fs_mutex_unlock(g_wait_for_frame_mutex);
             return 0;
         }
+        bool leave = false;
+        bool start = false;
         if (g_waiting_dialog) {
             fs_emu_acquire_gui_lock();
             if (g_waiting_dialog) {
                 if (fs_emu_dialog_result(g_waiting_dialog) ==
                         DIALOG_RESULT_NEGATIVE) {
-                    fs_emu_netplay_disconnect();
+                    leave = true;
+                } else if (fs_emu_dialog_result(g_waiting_dialog) ==
+                           DIALOG_RESULT_AFFIRMATIVE) {
+                    g_waiting_dialog->result = 0;
+                    start = true;
                 }
             }
             fs_emu_release_gui_lock();
+        }
+        if (leave) {
+            fs_emu_netplay_disconnect();
+        } else if (start) {
+            start_without_others();
         }
     }
     fs_mutex_unlock(g_wait_for_frame_mutex);
@@ -477,11 +530,18 @@ int fs_emu_netplay_wait_for_frame(int frame) {
 
 static void handle_player_tag_message(int ply, int data) {
     fs_emu_player *p = g_fs_emu_players + ply;
+    int connected = num_connected_players();
     p->tag[0] = (data & 0x00ff0000) >> 16;
     p->tag[1] = (data & 0x0000ff00) >> 8;
     p->tag[2] = (data & 0x000000ff);
     p->tag[3] = '\0';
     fs_emu_log("received player tag for player %d: \"%s\"\n", ply, p->tag);
+    if (g_frame == 0) {
+        g_waiting_info = true;
+        if (num_connected_players() > connected) {
+            g_last_join_time = fs_emu_monotonic_time();
+        }
+    }
 }
 
 static char g_text_buffer[FSE_MAX_CHAT_STRING_LENGTH + 1];

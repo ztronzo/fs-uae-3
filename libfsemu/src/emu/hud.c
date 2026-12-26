@@ -32,6 +32,7 @@
 #include "render.h"
 #include "menu.h"
 #include "font.h"
+#include "netplay.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -56,6 +57,7 @@ typedef struct message_t {
     char *text;
 } message_t;
 
+int g_fs_emu_dialog_waiting = 0;
 static GQueue *g_console_lines = NULL;
 static fs_mutex *g_console_mutex = NULL;
 
@@ -384,8 +386,197 @@ void fse_render_hud_chat(void)
     fs_mutex_unlock(g_console_mutex);
 }
 
+void fse_clear_chat_input(void)
+{
+    fs_mutex_lock(g_console_mutex);
+    g_fs_emu_chat_string_pos = 0;
+    g_fs_emu_chat_string[0] = '\0';
+    fs_mutex_unlock(g_console_mutex);
+}
+
+#ifdef WITH_NETPLAY
+
+static void render_box(float x1, float y1, float x2, float y2, float r,
+                       float g, float b, float a)
+{
+    fs_gl_blending(1);
+    fs_gl_texturing(0);
+    fs_gl_color4f(r * a, g * a, b * a, a);
+#ifdef USE_GLES
+    GLfloat vert[] = { x1, y1, x2, y1, x2, y2, x1, y2 };
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, vert);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    glDisableClientState(GL_VERTEX_ARRAY);
+#else
+    glBegin(GL_QUADS);
+    glVertex2f(x1, y1);
+    glVertex2f(x2, y1);
+    glVertex2f(x2, y2);
+    glVertex2f(x1, y2);
+    glEnd();
+#endif
+}
+
+/* As many characters of the text as fit, up to a space when there is one. */
+static int fitting_length(fs_emu_font *font, const char *text, int width)
+{
+    char buffer[256];
+    int length = 0;
+    int space = 0;
+    while (text[length] && length < (int) sizeof(buffer) - 1) {
+        buffer[length] = text[length];
+        buffer[length + 1] = '\0';
+        int w = 0;
+        fs_emu_font_measure(font, buffer, &w, NULL);
+        if (w > width) {
+            return space > 0 ? space : length > 0 ? length : 1;
+        }
+        length += 1;
+        if (text[length] == ' ') {
+            space = length;
+        }
+    }
+    return length;
+}
+
+#define WAITING_LINES 13
+#define LINE_HEIGHT 40
+
+void fse_render_waiting_screen(const char *title)
+{
+    fs_emu_font *font = fs_emu_font_get_menu();
+    const float left = 160, right = 1920 - 160, top = 960, bottom = 180;
+    const float list_right = 700;
+    int connected = 0, players = 0, start_in = 0;
+    bool info = fse_netplay_waiting_info(&connected, &players, &start_in);
+
+    fs_gl_ortho_hd();
+    render_box(0, 0, 1920, 1080, 0.0, 0.0, 0.0, 0.6);
+    render_box(left, bottom, right, top, 0.0, 0.25, 0.5, 1.0);
+    render_box(left, top - 80, right, top, 0.0, 0.4, 0.75, 1.0);
+    fs_emu_font_render(font, title, left + 40, top - 58, 1, 1, 1, 1);
+
+    float y = top - 140;
+    char *text;
+    if (info) {
+        text = g_strdup_printf("%d of %d players", connected, players);
+    } else {
+        text = g_strdup("Waiting for players");
+    }
+    fs_emu_font_render(font, text, left + 40, y, 1, 1, 1, 1);
+    g_free(text);
+    y -= 60;
+    for (int i = 0; info && i < players && i < MAX_PLAYERS; i++) {
+        fs_emu_player *player = g_fs_emu_players + i;
+        text = g_strdup_printf("%d", i + 1);
+        fs_emu_font_render(font, text, left + 40, y, 0.45, 0.6, 0.75, 1);
+        g_free(text);
+        if (player->tag[0]) {
+            text = g_strdup_printf("%s%s", player->tag,
+                    i == g_fs_emu_netplay_player ? " (you)" : "");
+            fs_emu_font_render(font, text, left + 90, y, 1, 1, 1, 1);
+            g_free(text);
+            if (player->ping) {
+                text = g_strdup_printf("%d ms", player->ping);
+                int width = 0;
+                fs_emu_font_measure(font, text, &width, NULL);
+                /* Bad for net play from about 100 ms. */
+                bool slow = player->ping >= 100;
+                fs_emu_font_render(font, text, list_right - 40 - width, y,
+                                   1, slow ? 0.7 : 1, slow ? 0.3 : 1, 1);
+                g_free(text);
+            }
+        } else {
+            fs_emu_font_render(font, "waiting...", left + 90, y,
+                               0.45, 0.6, 0.75, 1);
+        }
+        y -= 50;
+    }
+
+    /* The chat: the newest line is at the bottom. */
+    const float chat_left = list_right, chat_right = right - 20;
+    render_box(chat_left, bottom + 20, chat_right, top - 100,
+               0.0, 0.12, 0.25, 1.0);
+    render_box(chat_left, bottom + 20, chat_right, bottom + 80,
+               0.0, 0.4, 0.75, 1.0);
+    const int width = chat_right - chat_left - 40;
+    fs_mutex_lock(g_console_mutex);
+    const char *input = g_fs_emu_chat_string;
+    if (input[0]) {
+        /* The end of a long line. */
+        int w = 0;
+        text = g_strdup_printf("%s_", input);
+        const char *part = text;
+        fs_emu_font_measure(font, part, &w, NULL);
+        while (w > width && part[1]) {
+            part += 1;
+            fs_emu_font_measure(font, part, &w, NULL);
+        }
+        fs_emu_font_render(font, part, chat_left + 20, bottom + 35,
+                           1, 1, 1, 1);
+        g_free(text);
+    } else {
+        fs_emu_font_render(font, "Write to the other players...",
+                           chat_left + 20, bottom + 35, 0.6, 0.8, 0.95, 1);
+    }
+    y = bottom + 100;
+    int lines = 0;
+    GList *link = g_queue_peek_head_link(g_console_lines);
+    while (link && lines < WAITING_LINES) {
+        const char *message = ((message_t *) link->data)->text;
+        /* Long lines go on in the next line. */
+        int starts[8], lengths[8], count = 0, pos = 0;
+        while (message[pos] && count < 8) {
+            starts[count] = pos;
+            lengths[count] = fitting_length(font, message + pos, width);
+            pos += lengths[count];
+            while (message[pos] == ' ') {
+                pos += 1;
+            }
+            count += 1;
+        }
+        for (int i = count - 1; i >= 0 && lines < WAITING_LINES; i--) {
+            text = g_strndup(message + starts[i], lengths[i]);
+            fs_emu_font_render(font, text, chat_left + 20, y, 1, 1, 1, 1);
+            g_free(text);
+            y += LINE_HEIGHT;
+            lines += 1;
+        }
+        link = link->next;
+    }
+    fs_mutex_unlock(g_console_mutex);
+
+    fs_emu_font_render(font, "Esc: Leave", left, bottom - 60, 1, 1, 1, 1);
+    text = NULL;
+    if (info && connected >= 2 && connected < players) {
+        text = start_in > 0 ?
+            g_strdup_printf("You can start without the others in %d s",
+                            start_in) :
+            g_strdup_printf("Enter: Start now with %d players", connected);
+    }
+    if (text) {
+        int w = 0;
+        fs_emu_font_measure(font, text, &w, NULL);
+        fs_emu_font_render(font, text, right - w, bottom - 60, 1, 1, 1, 1);
+        g_free(text);
+    }
+}
+
+#else
+
+void fse_render_waiting_screen(const char *title)
+{
+}
+
+#endif
+
 void fse_render_hud(void)
 {
+    if (g_fs_emu_dialog_waiting) {
+        /* The waiting screen has the chat. */
+        return;
+    }
     fs_gl_ortho_hd();
     fse_render_hud_chat();
 }

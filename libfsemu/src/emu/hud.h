@@ -13,7 +13,13 @@ void fse_render_hud_chat(void);
 int fs_emu_hud_in_chat_mode(void);
 int fs_emu_hud_handle_chat_input(fs_emu_event *event);
 
+/* Net play before the game has started: the players, and the chat. */
+void fse_render_waiting_screen(const char *title);
+void fse_clear_chat_input(void);
+
 extern char g_fs_emu_chat_string[];
 extern int g_fs_emu_hud_mode;
+/* The waiting screen is shown. */
+extern int g_fs_emu_dialog_waiting;
 
 #endif /* FSE_HUD_H */
