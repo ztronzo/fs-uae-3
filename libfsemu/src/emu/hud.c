@@ -547,7 +547,7 @@ void fse_render_waiting_screen(const char *title)
     }
     fs_mutex_unlock(g_console_mutex);
 
-    fs_emu_font_render(font, "Esc: Leave", left, bottom - 60, 1, 1, 1, 1);
+    fs_emu_font_render(font, "F10: Leave", left, bottom - 60, 1, 1, 1, 1);
     text = NULL;
     if (info && connected >= 2 && connected < players) {
         text = start_in > 0 ?

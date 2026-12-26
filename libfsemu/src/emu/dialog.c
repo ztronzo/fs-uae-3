@@ -142,6 +142,11 @@ void fs_emu_dialog_handle_action(int action, int state) {
     if (!dialog) {
         return;
     }
+    if (dialog->waiting) {
+        /* Only with the keys in fse_dialog_handle_chat, so that a button of a
+         * controller does not leave, or start the game, by accident. */
+        return;
+    }
 
     //printf("%d %d %d\n", action, ACTION_MENU_PRIMARY, ACTION_MENU_BACK);
     if (dialog->affirmative && action == ACTION_MENU_PRIMARY) {
@@ -175,12 +180,35 @@ bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
     if (modifiers & (FS_ML_KEY_MOD_CTRL | FS_ML_KEY_MOD_ALT)) {
         return false;
     }
-    if (key == FS_ML_KEY_RETURN && g_fs_emu_chat_string[0] == '\0') {
-        /* Nothing was written: the button of the dialog. */
-        return false;
+    bool pressed = event->type == FS_ML_KEYDOWN;
+    if (key == FS_ML_KEY_F10 ||
+            ((key == FS_ML_KEY_RETURN || key == FS_ML_KEY_KP_ENTER) &&
+             g_fs_emu_chat_string[0] == '\0')) {
+        /* F10 leaves. Enter with nothing written starts the game. */
+        if (pressed) {
+            fs_emu_acquire_gui_lock();
+            dialog = fs_emu_dialog_get_current();
+            if (dialog && dialog->waiting) {
+                dialog->result = key == FS_ML_KEY_F10 ?
+                    DIALOG_RESULT_NEGATIVE : DIALOG_RESULT_AFFIRMATIVE;
+            }
+            fs_emu_release_gui_lock();
+        }
+        return true;
+    }
+    if (key == FS_ML_KEY_KP_ENTER) {
+        key = event->key.keysym.sym = FS_ML_KEY_RETURN;
+    }
+    if (key == FS_ML_KEY_ESCAPE) {
+        /* Clears what was written. It does not leave: easily pressed while
+         * writing. */
+        if (pressed) {
+            fse_clear_chat_input();
+        }
+        return true;
     }
     if (key == FS_ML_KEY_RETURN || key == FS_ML_KEY_BACKSPACE) {
-        if (event->type == FS_ML_KEYDOWN) {
+        if (pressed) {
             fs_emu_hud_handle_chat_input(event);
         }
         return true;
