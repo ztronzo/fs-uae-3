@@ -111,6 +111,165 @@ static void select_port_0_device(int data)
     //fs_emu_menu_update_current();
 }
 
+/* Option joystick_port_N_mode_watch: the game's own controller setting, in
+ * its memory, decides the mode of the port. For example
+ *   $138C b 0=joystick 1=joystick 2=cd32
+ * Read once per frame, between two frames of the Amiga, so it happens in the
+ * same frame for every player in net play. */
+
+#define MODE_WATCH_PORTS 4
+#define MODE_WATCH_VALUES 8
+/* The value must stay the same this long: the memory is used for other things
+ * while the game loads. */
+#define MODE_WATCH_FRAMES 25
+
+typedef struct {
+    int size;
+    uint32_t address;
+    int count;
+    uint32_t values[MODE_WATCH_VALUES];
+    int modes[MODE_WATCH_VALUES];
+    uint32_t last_value;
+    int frames;
+    int logged;
+} mode_watch;
+
+static mode_watch g_mode_watch[MODE_WATCH_PORTS];
+static bool g_mode_watch_enabled;
+
+static bool parse_mode_watch_number(const char *s, uint32_t *value)
+{
+    int base = 0;
+    if (*s == '$') {
+        s++;
+        base = 16;
+    }
+    char *end;
+    *value = (uint32_t) strtoul(s, &end, base);
+    return *s != 0 && *end == 0;
+}
+
+static bool parse_mode_watch(mode_watch *watch, char **parts)
+{
+    int i = 0;
+    int size = 1;
+    for (char **part = parts; *part; part++) {
+        char *s = *part;
+        if (*s == 0) {
+            continue;
+        }
+        i++;
+        if (i == 1) {
+            if (!parse_mode_watch_number(s, &watch->address)) {
+                return false;
+            }
+            continue;
+        }
+        char *equals = strchr(s, '=');
+        if (equals == NULL) {
+            if (g_ascii_strcasecmp(s, "b") == 0) {
+                size = 1;
+            } else if (g_ascii_strcasecmp(s, "w") == 0) {
+                size = 2;
+            } else if (g_ascii_strcasecmp(s, "l") == 0) {
+                size = 4;
+            } else {
+                return false;
+            }
+            continue;
+        }
+        *equals = 0;
+        const char *name = equals + 1;
+        int mode;
+        if (g_ascii_strcasecmp(name, "joystick") == 0) {
+            mode = AMIGA_JOYPORT_DJOY;
+        } else if (g_ascii_strcasecmp(name, "cd32") == 0) {
+            mode = AMIGA_JOYPORT_CD32JOY;
+        } else if (g_ascii_strcasecmp(name, "mouse") == 0) {
+            mode = AMIGA_JOYPORT_MOUSE;
+        } else {
+            return false;
+        }
+        if (watch->count == MODE_WATCH_VALUES || !parse_mode_watch_number(
+                s, &watch->values[watch->count])) {
+            return false;
+        }
+        watch->modes[watch->count] = mode;
+        watch->count += 1;
+    }
+    watch->size = size;
+    return watch->count > 0;
+}
+
+static void initialize_mode_watch(void)
+{
+    for (int port = 0; port < MODE_WATCH_PORTS; port++) {
+        mode_watch *watch = &g_mode_watch[port];
+        char *key = g_strdup_printf("joystick_port_%d_mode_watch", port);
+        const char *value = fs_config_get_const_string(key);
+        if (value && value[0]) {
+            char **parts = g_strsplit(value, " ", 0);
+            if (parse_mode_watch(watch, parts)) {
+                fs_log("[INPUT] %s = %s\n", key, value);
+                g_mode_watch_enabled = true;
+            } else {
+                memset(watch, 0, sizeof(*watch));
+                fs_emu_warning(_("Error in option %s"), key);
+            }
+            g_strfreev(parts);
+        }
+        g_free(key);
+    }
+}
+
+static void check_mode_watch(void)
+{
+    for (int port = 0; port < MODE_WATCH_PORTS; port++) {
+        mode_watch *watch = &g_mode_watch[port];
+        uint32_t value;
+        if (watch->count == 0 ||
+                !amiga_peek_ram(watch->address, watch->size, &value)) {
+            continue;
+        }
+        if (value != watch->last_value) {
+            watch->last_value = value;
+            watch->frames = 0;
+            continue;
+        }
+        if (watch->frames >= MODE_WATCH_FRAMES) {
+            /* Only a new value changes the mode, so that another one can
+             * still be chosen in the menu. */
+            continue;
+        }
+        watch->frames += 1;
+        if (watch->frames < MODE_WATCH_FRAMES) {
+            continue;
+        }
+        int new_mode = -1;
+        bool known = false;
+        int mode = g_fs_uae_input_ports[port].mode;
+        for (int i = 0; i < watch->count; i++) {
+            if (watch->values[i] == value) {
+                new_mode = watch->modes[i];
+            }
+            known = known || watch->modes[i] == mode;
+        }
+        /* A port with something else in it, such as the mouse, is left
+         * alone. */
+        if (new_mode < 0 || new_mode == mode || !known) {
+            continue;
+        }
+        if (watch->logged < 50) {
+            watch->logged += 1;
+            fs_log("[INPUT] Port %d, frame %d: value %u at $%X, mode %d\n",
+                   port, g_fs_uae_frame, value, watch->address, new_mode);
+        }
+        int modes = INPUTEVENT_AMIGA_JOYPORT_MODE_0_LAST -
+                INPUTEVENT_AMIGA_JOYPORT_MODE_0_NONE + 1;
+        change_port_device_mode(port * modes + new_mode);
+    }
+}
+
 int g_fs_uae_last_input_event = 0;
 int g_fs_uae_last_input_event_state = 0;
 int g_fs_uae_state_number = 0;
@@ -369,6 +528,9 @@ static void event_handler(int line)
     //printf("event_handler frame=%d\n", frame);
 
     fs_uae_record_frame(g_fs_uae_frame);
+    if (g_mode_watch_enabled) {
+        check_mode_watch();
+    }
 
     /*
     int64_t t = fs_emu_monotonic_time();
@@ -395,6 +557,7 @@ static void event_handler(int line)
         /* Also configure input ports now (which also makes sure keyboard
          * etc. is initialized) to ensure it is configured at least once. */
         fs_uae_reconfigure_input_ports_host();
+        initialize_mode_watch();
     }
 
     if (fs_emu_is_quitting()) {

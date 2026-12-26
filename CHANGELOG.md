@@ -15,6 +15,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Option confirm_quit: ask before quitting when the window is closed, or with the X in the menu.
 - The debugger (option console_debugger, F12+D) has a console window on Windows. It is not available in net play.
 - Keys can be mapped together with End held (keyboard_key_end_pause = action_warp), and F11 and F12 together with Shift, Ctrl or Alt (keyboard_key_shift_f12 = action_enter_debugger).
+- Option joystick_port_N_mode_watch: the mode of a port follows the game's own controller setting in its memory.
 - Saved state 0 (load_state = 0, action_save_state_0 and action_restore_state_0): for front-ends, so that no state of the player is overwritten.
 - Options joystick_port_N_mouse_wheel_up and joystick_port_N_mouse_wheel_down: assign an input action to the wheel of the mouse in port N. The wheel also moves in the menu.
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.

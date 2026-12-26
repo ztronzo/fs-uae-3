@@ -15,6 +15,9 @@ void uae_clipboard_update(void);
 void uae_set_uaem_write_flags_from_string(const char *flags);
 
 int amiga_get_vsync_counter();
+/* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
+ * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
+int amiga_peek_ram(uint32_t address, int size, uint32_t *value);
 void amiga_set_vsync_counter(int vsync_counter);
 
 typedef void (uae_callback_function)(void *data);

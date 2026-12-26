@@ -75,6 +75,23 @@ int amiga_set_min_first_line(int line, int ntsc) {
     return 0;
 }
 
+int amiga_peek_ram(uint32_t address, int size, uint32_t *value) {
+    addrbank *bank = &get_mem_bank(address);
+    if (!(bank->flags & ABFLAG_RAM) || !valid_address(address, size)) {
+        return 0;
+    }
+    const uae_u8 *p = get_real_address(address);
+    if (p == NULL) {
+        return 0;
+    }
+    uint32_t v = 0;
+    for (int i = 0; i < size; i++) {
+        v = (v << 8) | p[i];
+    }
+    *value = v;
+    return 1;
+}
+
 int amiga_get_vsync_counter() {
     return g_uae_vsync_counter;
 }
