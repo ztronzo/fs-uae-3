@@ -173,7 +173,9 @@ bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
         return false;
     }
     if (event->type == FS_ML_TEXTINPUT) {
-        fs_emu_hud_handle_chat_input(event);
+        if (g_fse_waiting_chat) {
+            fs_emu_hud_handle_chat_input(event);
+        }
         return true;
     }
     int key = event->key.keysym.sym;
@@ -181,10 +183,16 @@ bool fse_dialog_handle_chat(fs_emu_event *event, int modifiers)
         return false;
     }
     bool pressed = event->type == FS_ML_KEYDOWN;
-    if (key == FS_ML_KEY_F10 ||
-            ((key == FS_ML_KEY_RETURN || key == FS_ML_KEY_KP_ENTER) &&
-             g_fs_emu_chat_string[0] == '\0')) {
-        /* F10 leaves. Enter with nothing written starts the game. */
+    if (key == FS_ML_KEY_TAB) {
+        if (pressed) {
+            fse_clear_chat_input();
+            g_fse_waiting_chat = !g_fse_waiting_chat;
+        }
+        return true;
+    }
+    if (key == FS_ML_KEY_F10 || key == FS_ML_KEY_F6) {
+        /* F10 leaves, F6 starts the game without the others: keys which are
+         * not used for writing. */
         if (pressed) {
             fs_emu_acquire_gui_lock();
             dialog = fs_emu_dialog_get_current();

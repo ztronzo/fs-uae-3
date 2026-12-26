@@ -58,6 +58,7 @@ typedef struct message_t {
 } message_t;
 
 int g_fs_emu_dialog_waiting = 0;
+bool g_fse_waiting_chat = true;
 static GQueue *g_console_lines = NULL;
 static fs_mutex *g_console_mutex = NULL;
 
@@ -494,16 +495,26 @@ void fse_render_waiting_screen(const char *title)
         y -= 50;
     }
 
+    fs_emu_font_render(font, "Use the Tab key to", left + 40, bottom + 75,
+                       0.6, 0.8, 0.95, 1);
+    fs_emu_font_render(font, "toggle the chat", left + 40,
+                       bottom + 35, 0.6, 0.8, 0.95, 1);
+
     /* The chat: the newest line is at the bottom. */
     const float chat_left = list_right, chat_right = right - 20;
     render_box(chat_left, bottom + 20, chat_right, top - 100,
                0.0, 0.12, 0.25, 1.0);
-    render_box(chat_left, bottom + 20, chat_right, bottom + 80,
-               0.0, 0.4, 0.75, 1.0);
+    if (g_fse_waiting_chat) {
+        render_box(chat_left, bottom + 20, chat_right, bottom + 80,
+                   0.0, 0.4, 0.75, 1.0);
+    }
     const int width = chat_right - chat_left - 40;
     fs_mutex_lock(g_console_mutex);
     const char *input = g_fs_emu_chat_string;
-    if (input[0]) {
+    if (!g_fse_waiting_chat) {
+        fs_emu_font_render(font, "Chat is off - press Tab to write",
+                           chat_left + 20, bottom + 35, 0.45, 0.6, 0.75, 1);
+    } else if (input[0]) {
         /* The end of a long line. */
         int w = 0;
         text = g_strdup_printf("%s_", input);
@@ -553,7 +564,7 @@ void fse_render_waiting_screen(const char *title)
         text = start_in > 0 ?
             g_strdup_printf("You can start without the others in %d s",
                             start_in) :
-            g_strdup_printf("Enter: Start now with %d players", connected);
+            g_strdup_printf("F6: Start now with %d players", connected);
     }
     if (text) {
         int w = 0;

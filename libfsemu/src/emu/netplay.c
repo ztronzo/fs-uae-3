@@ -188,6 +188,7 @@ static void show_waiting_dialog() {
             "everyone is here", "Start", "Leave");
     g_waiting_dialog->waiting = 1;
     g_fs_emu_dialog_waiting = 1;
+    g_fse_waiting_chat = true;
     //fs_emu_dialog_add_option(dialog, "Abort", 1);
     fs_emu_dialog_set_line(g_waiting_dialog, 0,
             "Waiting for game to start...");

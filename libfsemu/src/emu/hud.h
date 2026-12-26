@@ -21,5 +21,7 @@ extern char g_fs_emu_chat_string[];
 extern int g_fs_emu_hud_mode;
 /* The waiting screen is shown. */
 extern int g_fs_emu_dialog_waiting;
+/* The chat on the waiting screen takes the keys (Tab: on / off). */
+extern bool g_fse_waiting_chat;
 
 #endif /* FSE_HUD_H */
