@@ -350,6 +350,31 @@ static uae_s16 mouse_delta[MAX_JPORTS][MOUSE_AXIS_TOTAL];
 static uae_s16 mouse_deltanoreset[MAX_JPORTS][MOUSE_AXIS_TOTAL];
 static uae_s16 lightpen_delta[2];
 static uae_s16 lightpen_deltanoreset[2];
+#ifdef FSUAE
+/* The position is in hires pixels and half lines from the top left of the
+ * picture, whatever the resolution of the picture is: the players of a net
+ * play game can have different video options. */
+static void fsuae_lightpen_limit (void)
+{
+	const int border = 40;
+	int right = 752 - border;
+	int bottom = (maxvpos - minfirstline) * 2 - border;
+	if (lightpen_x < border)
+		lightpen_x = border;
+	if (lightpen_x > right)
+		lightpen_x = right;
+	if (lightpen_y < border)
+		lightpen_y = border;
+	if (lightpen_y > bottom)
+		lightpen_y = bottom;
+}
+
+static void fsuae_lightpen_center (void)
+{
+	lightpen_x = 752 / 2;
+	lightpen_y = maxvpos - minfirstline;
+}
+#endif
 static int joybutton[MAX_JPORTS];
 static int joydir[MAX_JPORTS];
 static int joydirpot[MAX_JPORTS][2];
@@ -2811,6 +2836,10 @@ static void mouseupdate (int pct, bool vsync)
 		if (!lightpen_deltanoreset[1])
 			lightpen_delta[1] = 0;
 	}
+#ifdef FSUAE
+	if (lightpen_active > 0)
+		fsuae_lightpen_limit ();
+#endif
 
 
 }
@@ -4151,10 +4180,15 @@ static int handle_input_event (int nr, int state, int max, int autofire, bool ca
 	case 5: /* lightpen/gun */
 		{
 			int unit = ie->data & 0x7f;
+#ifndef FSUAE
 			if (!lightpen_active) {
 				lightpen_x = gfxvidinfo.outbuffer->outwidth / 2;
 				lightpen_y = gfxvidinfo.outbuffer->outheight / 2;
 			}
+#else
+			if (!lightpen_active)
+				fsuae_lightpen_center ();
+#endif
 			lightpen_active = true;
 			lightpen_enabled = true;
 			if (ie->type == 0) {
@@ -4176,10 +4210,23 @@ static int handle_input_event (int nr, int state, int max, int autofire, bool ca
 					max -= deadzone;
 					delta = state * currprefs.input_joymouse_multiplier / (10 * max);
 				}
+#ifdef FSUAE
+				/* Either now (mouse) or once per frame (joystick axis), not
+				 * both: the pen moved twice as far as the mouse. */
+				if (max == 0) {
+					if (ie->data)
+						lightpen_y += delta;
+					else
+						lightpen_x += delta;
+					fsuae_lightpen_limit ();
+					break;
+				}
+#else
 				if (ie->data)
 					lightpen_y += delta;
 				else
 					lightpen_x += delta;
+#endif
 				if (max)
 					lightpen_delta[unit] = delta;
 				else
@@ -4195,6 +4242,9 @@ static int handle_input_event (int nr, int state, int max, int autofire, bool ca
 				if (ie->data & DIR_DOWN)
 					lightpen_y += delta;
 			}
+#ifdef FSUAE
+			fsuae_lightpen_limit ();
+#endif
 		}
 		break;
 	case 1: /* ->JOY1 */
@@ -8769,6 +8819,22 @@ static void amiga_set_joystick_port_mode_2 (int port, int mode)
                     + (128 * currprefs.input_analog_joystick_mult / 100)
                     + currprefs.input_analog_joystick_offset;
         }
+    }
+
+    static bool pen_in_port[4];
+    bool was_pen = pen_in_port[0] || pen_in_port[1];
+    if (port >= 0 && port < 4) {
+        pen_in_port[port] = mode == AMIGA_JOYPORT_LIGHTPEN;
+    }
+    bool is_pen = pen_in_port[0] || pen_in_port[1];
+    if (is_pen && !was_pen) {
+        fsuae_lightpen_center();
+        lightpen_active = 1;
+        lightpen_enabled = 1;
+    } else if (was_pen && !is_pen) {
+        lightpen_active = -1;
+        lightpen_enabled = 0;
+        lightpen_cx = lightpen_cy = -1;
     }
 
     if (port == 0) {

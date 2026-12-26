@@ -3446,6 +3446,21 @@ static void lightpen_update (struct vidbuffer *vb)
 {
 	int i;
 
+#ifdef FSUAE
+	/* From hires pixels and half lines to pixels of the picture. The place
+	 * where the pen triggers does not depend on the picture's resolution. */
+	const int pen_x = ::lightpen_x;
+	const int pen_y = ::lightpen_y;
+	const int lightpen_x = (pen_x << lores_shift) >> 1;
+	const int lightpen_y = linedbl ? pen_y : pen_y >> 1;
+
+	if (lightpen_active > 0) {
+		/* + 29 as in newer WinUAE: it was 26 color clocks too far to the
+		 * right. */
+		lightpen_cx = (((pen_x >> 1) + (visible_left_border >> lores_shift)) >> 1) + 29;
+		lightpen_cy = (pen_y >> 1) + minfirstline;
+	}
+#else
 	if (lightpen_x < LIGHTPEN_WIDTH + 1)
 		lightpen_x = LIGHTPEN_WIDTH + 1;
 	if (lightpen_x >= gfxvidinfo.drawbuffer.inwidth - LIGHTPEN_WIDTH - 1)
@@ -3462,6 +3477,7 @@ static void lightpen_update (struct vidbuffer *vb)
 	lightpen_cy = lightpen_y;
 	lightpen_cy >>= linedbl;
 	lightpen_cy += minfirstline;
+#endif
 
 	if (lightpen_cx < 0x18)
 		lightpen_cx = 0x18;

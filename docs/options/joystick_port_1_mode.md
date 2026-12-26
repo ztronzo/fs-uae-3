@@ -10,6 +10,9 @@ Valid values are:
 * joystick
 * mouse
 * cd32 gamepad
+* light pen (from FS-UAE 3.3.0): moved with the mouse, its button is the left mouse
+  button
+* light gun (from FS-UAE 3.3.0): the same, with the trigger of the Trojan light gun
 * nothing
 
 Code:

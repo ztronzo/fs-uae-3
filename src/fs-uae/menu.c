@@ -125,6 +125,9 @@ static void update_input_item(fs_emu_menu_item *item, int port)
     case AMIGA_JOYPORT_MOUSE:
         mode = 'M';
         break;
+    case AMIGA_JOYPORT_LIGHTPEN:
+        mode = 'L';
+        break;
     default:
         mode = '?';
     }
@@ -695,6 +698,9 @@ static void update_input_menu(fs_emu_menu *menu) {
         else if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_CD32JOY) {
             fs_emu_menu_item_set_title(item, _("CD32 Pad Mode"));
         }
+        else if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_LIGHTPEN) {
+            fs_emu_menu_item_set_title(item, _("Light Pen Mode"));
+        }
         else {
             fs_emu_menu_item_set_title(item, "???");
         }
@@ -830,6 +836,11 @@ static int input_type_function(fs_emu_menu_item *menu_item,
     port = port >> 8;
     if (port < 4) {
         fs_log("[menu] port %d set mode to %d\n", port, mode);
+        if (mode == AMIGA_JOYPORT_LIGHTPEN && g_fs_uae_input_ports[port].device[0] &&
+                g_ascii_strncasecmp(g_fs_uae_input_ports[port].device, "MOUSE", 5) != 0) {
+            /* It is moved with the mouse, not with a controller. */
+            strcpy(g_fs_uae_input_ports[port].device, "MOUSE");
+        }
         g_fs_uae_input_ports[port].new_mode = mode;
         fs_uae_reconfigure_input_ports_amiga();
     }
@@ -902,6 +913,16 @@ static int input_amiga_menu_function(fs_emu_menu_item *menu_item,
         fs_emu_menu_item_set_idata(item, (port << 8) | AMIGA_JOYPORT_CD32JOY);
         fs_emu_menu_item_set_activate_function(item, input_type_function);
         if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_CD32JOY) {
+            menu->index = index;
+        }
+
+        item = fs_emu_menu_item_new();
+        index++;
+        fs_emu_menu_append_item(menu, item);
+        fs_emu_menu_item_set_title(item, _("Light Pen Mode"));
+        fs_emu_menu_item_set_idata(item, (port << 8) | AMIGA_JOYPORT_LIGHTPEN);
+        fs_emu_menu_item_set_activate_function(item, input_type_function);
+        if (g_fs_uae_input_ports[port].mode == AMIGA_JOYPORT_LIGHTPEN) {
             menu->index = index;
         }
     }

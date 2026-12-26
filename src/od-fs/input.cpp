@@ -109,6 +109,8 @@ int amiga_send_input_event(int input_event, int state)
     case INPUTEVENT_MOUSE1_WHEEL:
     case INPUTEVENT_MOUSE2_HORIZ:
     case INPUTEVENT_MOUSE2_VERT:
+    case INPUTEVENT_LIGHTPEN_HORIZ:
+    case INPUTEVENT_LIGHTPEN_VERT:
         max = 0;
         break;
     case INPUTEVENT_KEY_CAPS_LOCK:

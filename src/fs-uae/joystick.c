@@ -156,6 +156,8 @@ void fs_uae_read_override_actions_for_port(int port)
     }
 }
 
+static bool g_light_gun[FS_UAE_NUM_INPUT_PORTS];
+
 static void map_mouse(const char *device_name, int port)
 {
     fs_log("mapping mouse to port %d\n", port);
@@ -173,6 +175,29 @@ static void map_mouse(const char *device_name, int port)
     else {
         fs_log("WARNING: cannot map mouse to this port\n");
     }
+}
+
+/* A light pen or a light gun, moved with the mouse. Pens have their button on
+ * the line of the 3rd mouse button, the Trojan light gun has its trigger on
+ * the line of joystick left. */
+static void map_light_pen(const char *device_name, int port)
+{
+    fs_log("mapping mouse to light %s in port %d\n",
+           g_light_gun[port] ? "gun" : "pen", port);
+    int trigger, second;
+    if (port == 0) {
+        trigger = g_light_gun[port] ? INPUTEVENT_JOY1_LEFT :
+            INPUTEVENT_JOY1_3RD_BUTTON;
+        second = INPUTEVENT_JOY1_2ND_BUTTON;
+    } else {
+        trigger = g_light_gun[port] ? INPUTEVENT_JOY2_LEFT :
+            INPUTEVENT_JOY2_3RD_BUTTON;
+        second = INPUTEVENT_JOY2_2ND_BUTTON;
+    }
+    int fire = port == 0 ? INPUTEVENT_JOY1_FIRE_BUTTON :
+        INPUTEVENT_JOY2_FIRE_BUTTON;
+    fs_emu_configure_mouse(device_name, INPUTEVENT_LIGHTPEN_HORIZ,
+            INPUTEVENT_LIGHTPEN_VERT, trigger, fire, second, 0);
 }
 
 static void auto_joystick(
@@ -275,6 +300,13 @@ static void configure_joystick_port(
             p->new_mode = AMIGA_JOYPORT_MOUSE;
         } else if (strcmp(mode_lower, "cd32 gamepad") == 0) {
             p->new_mode = AMIGA_JOYPORT_CD32JOY;
+        } else if (port < 2 && (strcmp(mode_lower, "light pen") == 0 ||
+                strcmp(mode_lower, "light gun") == 0)) {
+            p->new_mode = AMIGA_JOYPORT_LIGHTPEN;
+            g_light_gun[port] = strcmp(mode_lower, "light gun") == 0;
+            if (g_ascii_strcasecmp(value, "auto") == 0) {
+                strcpy(p->device, "MOUSE");
+            }
         } else if (strcmp(mode_lower, "nothing") == 0) {
             p->new_mode = AMIGA_JOYPORT_NONE;
         } else if (strcmp(mode_lower, "none") == 0) {
@@ -400,6 +432,11 @@ void fs_uae_reconfigure_input_ports_host()
             // else {
             //     fs_log("* not mapping host device to amiga mouse\n");
             // }
+        }
+        else if (port->mode == AMIGA_JOYPORT_LIGHTPEN && i < 2) {
+            fs_log("* amiga light pen, using device %s\n", port->device);
+            map_light_pen(port->device, i);
+            mouse_mapped_to_port = i;
         }
         else if (port->mode == AMIGA_JOYPORT_DJOY) {
             fs_log("* amiga joystick\n");
