@@ -653,6 +653,7 @@ static void event_handler(int line)
     if (g_mode_watch_enabled) {
         check_mode_watch();
     }
+    fs_uae_update_rumble();
 
     /*
     int64_t t = fs_emu_monotonic_time();
@@ -686,6 +687,7 @@ static void event_handler(int line)
          * etc. is initialized) to ensure it is configured at least once. */
         fs_uae_reconfigure_input_ports_host();
         initialize_mode_watch();
+        fs_uae_init_rumble();
     }
 
     if (fs_emu_is_quitting()) {

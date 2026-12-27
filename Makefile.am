@@ -191,6 +191,7 @@ fs_uae_SOURCES = \
 	src/fs-uae/plugins.c \
 	src/fs-uae/plugins.h \
 	src/fs-uae/recording.c \
+	src/fs-uae/rumble.c \
 	src/fs-uae/recording.h \
 	src/fs-uae/screenshotdir.c \
 	src/fs-uae/screenshotdir.h \

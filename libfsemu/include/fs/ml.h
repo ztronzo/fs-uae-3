@@ -318,6 +318,10 @@ typedef struct fs_ml_input_device {
 int fs_ml_input_device_count();
 int fs_ml_input_device_get(int index, fs_ml_input_device *device);
 fs_ml_input_device *fs_ml_get_input_devices(int* count);
+/* Rumbles joystick index: the strengths of the large and the small motor (0 to
+ * 65535) and how long, in milliseconds. Returns NULL, or why it does not. Can
+ * be called from any thread. */
+const char *fs_ml_input_rumble(int index, int low, int high, int duration);
 
 #define FS_ML_HAT_CENTERED        0x00
 #define FS_ML_HAT_UP              0x01

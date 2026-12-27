@@ -16,6 +16,7 @@
 #define OPTION_NETPLAY_WARP_FPS "netplay_warp_fps"
 #define OPTION_NOTIFICATION_DURATION "notification_duration"
 #define OPTION_SCREENSHOTS_OUTPUT_DIR "screenshots_output_dir"
+#define OPTION_RUMBLE "rumble"
 #define OPTION_SPEED_WARNING "speed_warning"
 #define OPTION_STDOUT "stdout"
 #define OPTION_WARP_SOUND "warp_sound"

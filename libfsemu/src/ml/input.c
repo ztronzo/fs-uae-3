@@ -322,6 +322,31 @@ static bool add_joystick(int device_index, int k)
     return true;
 }
 
+const char *fs_ml_input_rumble(int index, int low, int high, int duration)
+{
+    if (index < 0 || index >= FS_ML_INPUT_DEVICES_MAX) {
+        return "no such device";
+    }
+    const char *error = NULL;
+    /* The main thread closes the joystick when it is unplugged. SDL finds it
+     * by its ID only while it is open, and not while SDL is locked. */
+    SDL_LockJoysticks();
+    SDL_Joystick *joystick = NULL;
+    if (g_joysticks[index].known && g_joysticks[index].joystick != NULL) {
+        joystick = SDL_JoystickFromInstanceID(g_joysticks[index].instance_id);
+    }
+    if (joystick == NULL) {
+        error = "not connected";
+    } else if (SDL_JoystickRumble(joystick, low, high, duration) != 0) {
+        error = SDL_GetError();
+        if (error[0] == 0) {
+            error = "failed";
+        }
+    }
+    SDL_UnlockJoysticks();
+    return error;
+}
+
 static void report_mappings(int count, const char *name,
                             void (*report)(const char *))
 {

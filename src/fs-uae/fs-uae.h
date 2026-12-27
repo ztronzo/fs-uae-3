@@ -89,6 +89,9 @@ void fs_uae_read_override_actions_for_port(int port);
 void fs_uae_reconfigure_input_ports_amiga();
 void fs_uae_reconfigure_input_ports_host();
 
+void fs_uae_init_rumble(void);
+void fs_uae_update_rumble(void);
+
 #define FS_UAE_FLOPPY_PATHS 0
 #define FS_UAE_HD_PATHS 1
 #define FS_UAE_CD_PATHS 2

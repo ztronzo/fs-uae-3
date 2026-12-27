@@ -15,6 +15,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Option confirm_quit: ask before quitting when the window is closed, or with the X in the menu.
 - The debugger (option console_debugger, F12+D) has a console window on Windows. It is not available in net play.
 - Keys can be mapped together with End held (keyboard_key_end_pause = action_warp), and F11 and F12 together with Shift, Ctrl or Alt (keyboard_key_shift_f12 = action_enter_debugger).
+- The controller rumbles when something happens in the game, such as losing a life: options rumble_1, rumble_2... say what to look for in the memory of the Amiga. Option rumble = 0 switches it off.
 - Option joystick_port_N_mode_watch: the mode of a port follows the game's own controller setting in its memory.
 - Light pens and light guns work: joystick_port_N_mode = light pen or light gun, moved with the mouse. The pen no longer runs away, and the position the game reads is where the crosshair is.
 - AGA: each playfield scrolls by half pixels by itself. The half pixels of playfield 1 also moved playfield 2, and those of playfield 2 were ignored (rows of the picture shifted by a pixel, for example the background in Worms: The Director's Cut).
