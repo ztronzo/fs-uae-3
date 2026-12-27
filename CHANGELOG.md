@@ -75,6 +75,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 
 ### Fixed
 
+- Collisions of sprites with the bitplanes, when no bitplane is enabled in CLXCON: only reported where there is a sprite, as on the Amiga and in WinUAE, not always for all sprites (Jumpman Junior: the pickups on level 2 killed the player).
 - The bundled controller configs (named by the controller's SDL GUID) are found again: SDL 2.26 and newer put a checksum of the controller's name in the GUID, which the configs, from before, do not have. A GUID without its config is now also tried without the checksum, as SDL does.
 - Better handling of (weird) joystick devices with newlines in name.
 - Fixed infinities and NaNs in the FPU when it is emulated with host doubles: an infinity was stored as a large number and loaded as 0, and an infinity compared with itself was not equal.

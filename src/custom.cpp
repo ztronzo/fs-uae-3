@@ -3162,10 +3162,8 @@ static void do_sprite_collisions (void)
 	hwres_t hw_diwlast = coord_window_to_diw_x (thisline_decision.diwlastword);
 	hwres_t hw_diwfirst = coord_window_to_diw_x (thisline_decision.diwfirstword);
 
-	if (clxcon_bpl_enable == 0) {
-		clxdat |= 0x1FE;
-		return;
-	}
+	/* Without any bitplane enabled in CLXCON, the bitplanes always match, but
+	 * there is still no collision without a sprite pixel (Jumpman Junior). */
 
 	for (i = 0; i < nr_sprites; i++) {
 		struct sprite_entry *e = curr_sprite_entries + first + i;
