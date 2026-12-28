@@ -8,12 +8,48 @@
 #include <fs/conf.h>
 #include <fs/log.h>
 #include <fs/emu/options.h>
+#include <fs/i18n.h>
 #include "fs-uae.h"
 #include "options.h"
 
 void fs_uae_init_mouse(void)
 {
 
+}
+
+/* Whether moving the mouse turns a joystick port into a mouse port: from the
+ * options (port 0: unless it is switched off, port 1: only when it is switched
+ * on) until it is changed in the menu. */
+static int g_auto_mouse[2] = { -1, -1 };
+
+bool fs_uae_auto_mouse(int port)
+{
+    if (port < 0 || port > 1) {
+        return false;
+    }
+    if (g_auto_mouse[port] == -1) {
+        g_auto_mouse[port] = port == 0 ?
+            fs_config_get_boolean(OPTION_JOYSTICK_PORT_0_AUTOSWITCH) != 0 :
+            fs_config_get_boolean(OPTION_JOYSTICK_PORT_1_AUTOSWITCH) == 1;
+    }
+    return g_auto_mouse[port];
+}
+
+/* Can it be changed in the menu? Port 1: only with its option (0 or 1). */
+bool fs_uae_can_change_auto_mouse(int port)
+{
+    return port == 0 || (port == 1 && fs_config_get_boolean(
+        OPTION_JOYSTICK_PORT_1_AUTOSWITCH) != FS_CONFIG_NONE);
+}
+
+void fs_uae_set_auto_mouse(int port, bool enable)
+{
+    fs_log("[INPUT] Port %d: automatic mouse mode %d\n", port, enable);
+    g_auto_mouse[port] = enable;
+    amiga_enable_auto_mouse_mode(port, enable);
+    fs_uae_reconfigure_input_ports_host();
+    fse_notify(0, enable ? _("[ Port %d ] Auto-Mouse is on") :
+                           _("[ Port %d ] Auto-Mouse is off"), port);
 }
 
 void fs_uae_configure_mouse(void)
@@ -24,8 +60,8 @@ void fs_uae_configure_mouse(void)
         amiga_set_option("absolute_mouse", "mousehack");
     }
 
-    int autoswitch = fs_config_get_boolean(OPTION_JOYSTICK_PORT_0_AUTOSWITCH);
-    amiga_enable_auto_mouse_mode(autoswitch != 0);
+    amiga_enable_auto_mouse_mode(0, fs_uae_auto_mouse(0));
+    amiga_enable_auto_mouse_mode(1, fs_uae_auto_mouse(1));
 }
 
 /* Option mouse_calibration: the pointer moves as far on the screen as the

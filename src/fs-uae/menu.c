@@ -712,6 +712,11 @@ static void update_input_menu(fs_emu_menu *menu) {
         else {
             fs_emu_menu_item_set_title(item, _("Auto-Fire is Off"));
         }
+
+        if (menu->count > 5) {
+            fs_emu_menu_item_set_title(menu->items[5], fs_uae_auto_mouse(port) ?
+                _("Auto-Mouse is On") : _("Auto-Mouse is Off"));
+        }
     }
 }
 
@@ -957,6 +962,17 @@ static int input_autofire_function(fs_emu_menu_item *menu_item,
     return FS_EMU_MENU_RESULT_NONE;
 }
 
+static int input_auto_mouse_function(fs_emu_menu_item *menu_item,
+        void **result_data)
+{
+    int port = fs_emu_menu_item_get_idata(menu_item);
+    /* As an input event, for all players in net play. 1: off, 2: on. */
+    fs_emu_queue_action(port == 0 ? INPUTEVENT_UAE_PORT_0_AUTO_MOUSE :
+                                    INPUTEVENT_UAE_PORT_1_AUTO_MOUSE,
+                        fs_uae_auto_mouse(port) ? 1 : 2);
+    return FS_EMU_MENU_RESULT_NONE;
+}
+
 static int input_menu_function(
         fs_emu_menu_item *menu_item, void **result_data)
 {
@@ -1008,6 +1024,14 @@ static int input_menu_function(
         fs_emu_menu_append_item(menu, item);
         fs_emu_menu_item_set_idata(item, port);
         fs_emu_menu_item_set_activate_function(item, input_autofire_function);
+
+        if (fs_uae_can_change_auto_mouse(port)) {
+            item = fs_emu_menu_item_new();
+            fs_emu_menu_append_item(menu, item);
+            fs_emu_menu_item_set_idata(item, port);
+            fs_emu_menu_item_set_activate_function(
+                item, input_auto_mouse_function);
+        }
     }
 
     *result_data = menu;

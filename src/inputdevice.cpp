@@ -8804,7 +8804,7 @@ void uae_mousehack_helper(int x, int y)
 
 #include <fs/i18n.h>
 
-static bool g_amiga_allow_auto_mouse_mode = false;
+static bool g_amiga_allow_auto_mouse_mode[2];
 static int g_requested_port_modes[4];
 
 static void amiga_set_joystick_port_mode_2 (int port, int mode)
@@ -8894,9 +8894,13 @@ static void amiga_set_joystick_port_mode_2 (int port, int mode)
 
 extern "C" {
 
-void amiga_enable_auto_mouse_mode(bool enable)
+void amiga_enable_auto_mouse_mode(int port, bool enable)
 {
-    g_amiga_allow_auto_mouse_mode = enable;
+    if (g_amiga_allow_auto_mouse_mode[port] && !enable) {
+        /* Back to the chosen mode, when it is the mouse at the moment. */
+        amiga_set_joystick_port_mode_2 (port, g_requested_port_modes[port]);
+    }
+    g_amiga_allow_auto_mouse_mode[port] = enable;
 }
 
 void amiga_set_joystick_port_mode(int port, int mode)
@@ -8920,6 +8924,41 @@ int amiga_find_input_event_for_key(int key)
 
 int g_fsuae_mouse_moved[2];
 
+/* The mouse was moved: a joystick port with the automatic mode becomes a mouse
+ * port. */
+static void auto_mouse_mode(int port, int state)
+{
+    if (mouse_port[port] || !g_amiga_allow_auto_mouse_mode[port]) {
+        return;
+    }
+    int mode = g_requested_port_modes[port];
+    if (mode != AMIGA_JOYPORT_DJOY && mode != AMIGA_JOYPORT_CD32JOY) {
+        return;
+    }
+    /* Require a bit more than the minimum registered motion
+     * activity to switch mode. */
+    if (state < -3 || state > 3) {
+        gui_message (_("[ Port %d ] Switched to mouse mode"), port);
+        amiga_set_joystick_port_mode_2 (port, AMIGA_JOYPORT_MOUSE);
+    }
+}
+
+/* The joystick was used: back to the joystick. */
+static void auto_joystick_mode(int port, bool direction)
+{
+    if (!mouse_port[port] || !g_amiga_allow_auto_mouse_mode[port]) {
+        return;
+    }
+    int mode = g_requested_port_modes[port];
+    if (mode == AMIGA_JOYPORT_DJOY && direction) {
+        gui_message (_("[ Port %d ] Switched to joystick mode"), port);
+        amiga_set_joystick_port_mode_2 (port, mode);
+    } else if (mode == AMIGA_JOYPORT_CD32JOY) {
+        gui_message (_("[ Port %d ] Switched to CD32 mode"), port);
+        amiga_set_joystick_port_mode_2 (port, mode);
+    }
+}
+
 int amiga_handle_input_event (int nr, int state, int max,
         int autofire, bool canstopplayback, bool playbackevent)
 {
@@ -8927,41 +8966,37 @@ int amiga_handle_input_event (int nr, int state, int max,
     case INPUTEVENT_MOUSE1_HORIZ:
     case INPUTEVENT_MOUSE1_VERT:
         g_fsuae_mouse_moved[nr == INPUTEVENT_MOUSE1_VERT] += state;
-        if (mouse_port[0] == 0 && g_amiga_allow_auto_mouse_mode) {
-            if (g_requested_port_modes[0] == AMIGA_JOYPORT_DJOY || g_requested_port_modes[0] == AMIGA_JOYPORT_CD32JOY) {
-                /* Require a bit more than the minimum registered motion
-                 * activity to switch mode. */
-                if (state < -3 || state > 3) {
-                    gui_message ("%s", _("[ Port 0 ] Switched to mouse mode"));
-                    amiga_set_joystick_port_mode_2 (0, AMIGA_JOYPORT_MOUSE);
-                }
-            }
-        }
+        auto_mouse_mode(0, state);
+        break;
+    case INPUTEVENT_MOUSE2_HORIZ:
+    case INPUTEVENT_MOUSE2_VERT:
+        auto_mouse_mode(1, state);
         break;
     case INPUTEVENT_JOY1_UP:
     case INPUTEVENT_JOY1_DOWN:
     case INPUTEVENT_JOY1_LEFT:
     case INPUTEVENT_JOY1_RIGHT:
-        if (mouse_port[0] == 1 && g_amiga_allow_auto_mouse_mode) {
-            if (g_requested_port_modes[0] == AMIGA_JOYPORT_DJOY) {
-                gui_message ("%s", _("[ Port 0 ] Switched to joystick mode"));
-                amiga_set_joystick_port_mode_2 (0, AMIGA_JOYPORT_DJOY);
-            }
-		}
-		// Fall through
-	case INPUTEVENT_JOY1_CD32_BLUE:
-	case INPUTEVENT_JOY1_CD32_RED:
-	case INPUTEVENT_JOY1_CD32_GREEN:
-	case INPUTEVENT_JOY1_CD32_YELLOW:
-        if (mouse_port[0] == 1 && g_amiga_allow_auto_mouse_mode) {
-            if (g_requested_port_modes[0] == AMIGA_JOYPORT_CD32JOY) {
-                gui_message ("%s", _("[ Port 0 ] Switched to CD32 mode"));
-                amiga_set_joystick_port_mode_2 (0, AMIGA_JOYPORT_CD32JOY);
-            }
-		}
-
-	}
-
+        auto_joystick_mode(0, true);
+        break;
+    case INPUTEVENT_JOY1_CD32_BLUE:
+    case INPUTEVENT_JOY1_CD32_RED:
+    case INPUTEVENT_JOY1_CD32_GREEN:
+    case INPUTEVENT_JOY1_CD32_YELLOW:
+        auto_joystick_mode(0, false);
+        break;
+    case INPUTEVENT_JOY2_UP:
+    case INPUTEVENT_JOY2_DOWN:
+    case INPUTEVENT_JOY2_LEFT:
+    case INPUTEVENT_JOY2_RIGHT:
+        auto_joystick_mode(1, true);
+        break;
+    case INPUTEVENT_JOY2_CD32_BLUE:
+    case INPUTEVENT_JOY2_CD32_RED:
+    case INPUTEVENT_JOY2_CD32_GREEN:
+    case INPUTEVENT_JOY2_CD32_YELLOW:
+        auto_joystick_mode(1, false);
+        break;
+    }
 
     return handle_input_event (nr, state, max, autofire, canstopplayback,
             playbackevent);

@@ -686,13 +686,13 @@ static void initialize(void)
     fs_emu_menu_item_set_activate_function(item, on_volume);
     //g_top_menu = g_list_append(g_top_menu, item);
     fs_emu_menu_append_item(g_top_menu, item);
-    // always on top item
-    item = fs_emu_menu_item_new();
-    fs_emu_menu_item_set_activate_function(item, on_always_on_top);
-    fs_emu_menu_append_item(g_top_menu, item);
     // PAL / NTSC item
     item = fs_emu_menu_item_new();
     fs_emu_menu_item_set_activate_function(item, on_video_standard);
+    fs_emu_menu_append_item(g_top_menu, item);
+    // always on top item
+    item = fs_emu_menu_item_new();
+    fs_emu_menu_item_set_activate_function(item, on_always_on_top);
     fs_emu_menu_append_item(g_top_menu, item);
 }
 
@@ -987,28 +987,28 @@ static void render_top_item(int mode, int index)
         return;
     }
 
-    x = x - 80;
-
-    if (index == 4) {
-        if (mode == 0) {
-            render_top_item_background(selected, x, y, 80, 60);
-            fs_gl_blending(1);
-            fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
-            fs_emu_draw_texture(fs_ml_always_on_top() ? TEXTURE_ON_TOP :
-                                TEXTURE_ON_TOP_OFF, x + 8, y - 2);
-        }
-        return;
-    }
-
     x = x - 112;
 
-    if (index == 5) {
+    if (index == 4) {
         if (mode == 0 && g_is_ntsc) {
             render_top_item_background(selected, x, y, 112, 60);
             fs_gl_blending(1);
             fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
             fs_emu_draw_texture(g_is_ntsc() ? TEXTURE_VIDEO_NTSC :
                                 TEXTURE_VIDEO_PAL, x + 8, y - 2);
+        }
+        return;
+    }
+
+    x = x - 80;
+
+    if (index == 5) {
+        if (mode == 0) {
+            render_top_item_background(selected, x, y, 80, 60);
+            fs_gl_blending(1);
+            fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
+            fs_emu_draw_texture(fs_ml_always_on_top() ? TEXTURE_ON_TOP :
+                                TEXTURE_ON_TOP_OFF, x + 8, y - 2);
         }
         return;
     }

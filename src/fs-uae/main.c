@@ -515,6 +515,13 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
     }
     amiga_send_input_event(action, state);
 
+    if ((action == INPUTEVENT_UAE_PORT_0_AUTO_MOUSE ||
+            action == INPUTEVENT_UAE_PORT_1_AUTO_MOUSE) && state) {
+        fs_uae_set_auto_mouse(
+            action - INPUTEVENT_UAE_PORT_0_AUTO_MOUSE, state == 2);
+        fs_emu_menu_update_current();
+    }
+
     if (action == INPUTEVENT_UAE_CPU_SPEED && state) {
         double throttle = amiga_get_cpu_throttle();
         if ((int8_t) state <= AMIGA_CPU_SPEED_AUTO) {

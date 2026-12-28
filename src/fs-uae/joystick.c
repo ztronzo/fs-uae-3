@@ -470,15 +470,18 @@ void fs_uae_reconfigure_input_ports_host()
         }
     }
 
-    fs_uae_input_port *port0 = g_fs_uae_input_ports;
-
-    int autoswitch = fs_config_get_boolean(OPTION_JOYSTICK_PORT_0_AUTOSWITCH);
-    if (autoswitch != 0) {
-        if (mouse_mapped_to_port == -1 && (port0->mode == AMIGA_JOYPORT_DJOY || port0->mode == AMIGA_JOYPORT_CD32JOY)) {
-            fs_log("additionally mapping mouse to port 0\n");
-            map_mouse("mouse", 0);
-            fs_emu_configure_mouse_wheel("mouse", 0);
+    /* The mouse too for a joystick port with the automatic mode. Port 1 has it
+     * only when asked for, and then gets the mouse, also when port 0 has it. */
+    for (int i = 1; i >= 0; i--) {
+        int mode = g_fs_uae_input_ports[i].mode;
+        if (!fs_uae_auto_mouse(i) || (i == 0 && mouse_mapped_to_port != -1) ||
+                (mode != AMIGA_JOYPORT_DJOY && mode != AMIGA_JOYPORT_CD32JOY)) {
+            continue;
         }
+        fs_log("additionally mapping mouse to port %d\n", i);
+        map_mouse("mouse", i);
+        fs_emu_configure_mouse_wheel("mouse", i);
+        break;
     }
 
 #if 0

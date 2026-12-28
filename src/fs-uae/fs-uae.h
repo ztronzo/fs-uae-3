@@ -89,6 +89,10 @@ void fs_uae_read_override_actions_for_port(int port);
 void fs_uae_reconfigure_input_ports_amiga();
 void fs_uae_reconfigure_input_ports_host();
 
+bool fs_uae_auto_mouse(int port);
+bool fs_uae_can_change_auto_mouse(int port);
+void fs_uae_set_auto_mouse(int port, bool enable);
+
 void fs_uae_init_rumble(void);
 void fs_uae_update_rumble(void);
 
