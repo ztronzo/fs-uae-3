@@ -3,6 +3,9 @@
 
 #include <fs/ml.h>
 #include <fs/thread.h>
+#ifdef WINDOWS
+bool fs_ml_window_is_topmost(void);
+#endif
 
 #define FS_ML_INIT_ONCE \
     static int initialized = 0; \

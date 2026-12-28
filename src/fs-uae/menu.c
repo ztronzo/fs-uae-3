@@ -1263,9 +1263,18 @@ static void update_main_menu(fs_emu_menu *menu)
     restore_menu_selection(menu, selection);
 }
 
+static void toggle_video_standard(void)
+{
+    /* As an input event: in net play all players switch in the same frame. */
+    fs_emu_queue_action(INPUTEVENT_UAE_VIDEO_STANDARD, amiga_is_ntsc() ?
+            AMIGA_VIDEO_STANDARD_PAL : AMIGA_VIDEO_STANDARD_NTSC);
+}
+
 void fs_uae_configure_menu()
 {
     fs_emu_log("fs_uae_configure_menu\n");
+    fs_emu_menu_set_video_standard_functions(amiga_is_ntsc,
+                                             toggle_video_standard);
     fs_emu_menu *menu = fs_emu_menu_new();
     fs_emu_menu_set_update_function(menu, update_main_menu);
     update_main_menu(menu);

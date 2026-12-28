@@ -32,6 +32,10 @@ double amiga_get_cpu_throttle(void);
 /* False when cycle-exact, or when neither a throttle nor JIT is used. */
 int amiga_can_change_cpu_throttle(void);
 int amiga_is_warp_mode(void);
+/* INPUTEVENT_UAE_VIDEO_STANDARD: its state is one of these. */
+#define AMIGA_VIDEO_STANDARD_PAL 1
+#define AMIGA_VIDEO_STANDARD_NTSC 2
+int amiga_is_ntsc(void);
 /* Sound in warp mode: parts of it, at the normal pitch. */
 void amiga_set_warp_sound(int enable);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when

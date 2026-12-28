@@ -426,6 +426,11 @@ void fs_emu_menu_set_current(fs_emu_menu *menu);
 
 fs_emu_menu *fs_emu_menu_new();
 
+/* For the PAL / NTSC icon at the top of the menu: whether the emulated machine
+ * uses NTSC now, and to switch. */
+void fs_emu_menu_set_video_standard_functions(int (*is_ntsc)(void),
+                                              void (*toggle)(void));
+
 void fs_emu_menu_set_update_function(fs_emu_menu *menu,
         void (*function)(fs_emu_menu *menu));
 

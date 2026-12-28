@@ -18,6 +18,7 @@
 #include <fs/emu/audio.h>
 #include <fs/emu/options.h>
 #include <fs/emu/path.h>
+#include <fs/emu/render.h>
 #include <fs/emu/video.h>
 #include <fs/glib.h>
 #include <fs/lazyness.h>
@@ -29,6 +30,7 @@
 #include <string.h>
 #include <strings.h>
 #include <locale.h>
+#include "config-common.h"
 #include "fs-uae.h"
 #include "recording.h"
 #include "plugins.h"
@@ -277,6 +279,19 @@ int g_fs_uae_state_number = 0;
 
 
 static int g_throttle_lowered_frame;
+
+/* PAL or NTSC was changed in the menu, or by a saved state. */
+static void update_video_standard(void)
+{
+    int ntsc = amiga_is_ntsc();
+    if (ntsc == g_fs_uae_ntsc_mode) {
+        return;
+    }
+    g_fs_uae_ntsc_mode = ntsc;
+    /* As at the start, see fs_uae_configure_amiga_model. */
+    fse_set_pixel_aspect(ntsc ? (4.0 / 3.0) / (640.0 / 400.0) : 1.0);
+    fse_notify(0, ntsc ? _("NTSC mode (60 Hz)") : _("PAL mode (50 Hz)"));
+}
 
 /* Is this computer fast enough? busy is how long the last frame took, in
  * microseconds, without the time spent waiting for the next one: for the
@@ -654,6 +669,7 @@ static void event_handler(int line)
         check_mode_watch();
     }
     fs_uae_update_rumble();
+    update_video_standard();
 
     /*
     int64_t t = fs_emu_monotonic_time();

@@ -78,6 +78,17 @@ void fs_ml_prevent_power_saving(void)
     initialized = 1;
 }
 
+bool fs_ml_window_is_topmost(void)
+{
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(g_fs_ml_window, &info)) {
+        return false;
+    }
+    return (GetWindowLong(info.info.win.window, GWL_EXSTYLE) &
+            WS_EX_TOPMOST) != 0;
+}
+
 void fs_ml_activate_window_switcher_impl(void)
 {
     fs_log("FIXME: Active window switcher not implemented\n");

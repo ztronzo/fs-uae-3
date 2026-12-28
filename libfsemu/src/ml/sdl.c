@@ -78,6 +78,8 @@ static GLint g_max_texture_size;
 #define FS_ML_VIDEO_EVENT_ENABLE_FULLSCREEN 6
 #define FS_ML_VIDEO_EVENT_DISABLE_FULLSCREEN 7
 #define FS_ML_VIDEO_EVENT_ACTIVATE_WINDOW_SWITCHER 8
+#define FS_ML_VIDEO_EVENT_ENABLE_ON_TOP 9
+#define FS_ML_VIDEO_EVENT_DISABLE_ON_TOP 10
 
 #define FULLSCREEN_FULLSCREEN 0
 #define FULLSCREEN_WINDOW 1
@@ -144,6 +146,10 @@ static void process_video_events(void)
             fs_ml_set_fullscreen(true);
         } else if (event == FS_ML_VIDEO_EVENT_DISABLE_FULLSCREEN) {
             fs_ml_set_fullscreen(false);
+        } else if (event == FS_ML_VIDEO_EVENT_ENABLE_ON_TOP) {
+            fs_ml_set_always_on_top(true);
+        } else if (event == FS_ML_VIDEO_EVENT_DISABLE_ON_TOP) {
+            fs_ml_set_always_on_top(false);
         }
     }
     fs_mutex_unlock(g_video_event_mutex);
@@ -179,6 +185,34 @@ void fs_ml_set_input_grab(bool grab)
     if (fs_ml_cursor_allowed())
         fs_ml_show_cursor(!grab, 1);
     g_has_input_grab = grab ? 1 : 0;
+}
+
+static bool g_always_on_top;
+
+bool fs_ml_always_on_top(void)
+{
+#ifdef WINDOWS
+    /* Another program (AmigaLive) can change it too. */
+    return fs_ml_window_is_topmost();
+#else
+    return g_always_on_top;
+#endif
+}
+
+void fs_ml_set_always_on_top(bool on_top)
+{
+    if (!is_video_thread()) {
+        post_video_event(on_top ? FS_ML_VIDEO_EVENT_ENABLE_ON_TOP :
+                                  FS_ML_VIDEO_EVENT_DISABLE_ON_TOP);
+        return;
+    }
+#if SDL_VERSION_ATLEAST(2, 0, 16)
+    fs_log("[SDL] Window always on top: %d\n", on_top);
+    g_always_on_top = on_top;
+    /* SDL does nothing when it thinks the window is that way already. */
+    SDL_SetWindowAlwaysOnTop(g_fs_ml_window, on_top ? SDL_FALSE : SDL_TRUE);
+    SDL_SetWindowAlwaysOnTop(g_fs_ml_window, on_top ? SDL_TRUE : SDL_FALSE);
+#endif
 }
 
 void fs_ml_activate_window_switcher(void)
@@ -397,6 +431,9 @@ static void set_video_mode()
     }
 #endif
     fs_ml_configure_window();
+    if (fs_config_get_boolean("always_on_top") == 1) {
+        fs_ml_set_always_on_top(true);
+    }
 
     // FIXME: this can be removed
     g_fs_ml_opengl_context_stamp++;

@@ -166,6 +166,35 @@ static int on_aspect(fs_emu_menu_item* item, void **result_data)
     return FS_EMU_MENU_RESULT_NONE;
 }
 
+static int (*g_is_ntsc)(void);
+static void (*g_toggle_ntsc)(void);
+
+void fs_emu_menu_set_video_standard_functions(int (*is_ntsc)(void),
+                                              void (*toggle)(void))
+{
+    g_is_ntsc = is_ntsc;
+    g_toggle_ntsc = toggle;
+}
+
+static int on_video_standard(fs_emu_menu_item *item, void **result_data)
+{
+    fs_emu_log("on_video_standard selected from menu\n");
+    if (g_toggle_ntsc) {
+        g_toggle_ntsc();
+    }
+    return FS_EMU_MENU_RESULT_NONE;
+}
+
+static int on_always_on_top(fs_emu_menu_item *item, void **result_data)
+{
+    bool on_top = !fs_ml_always_on_top();
+    fs_emu_log("on_always_on_top selected from menu: %d\n", on_top);
+    fs_ml_set_always_on_top(on_top);
+    fse_notify(0, on_top ? _("Window always on top: on") :
+                           _("Window always on top: off"));
+    return FS_EMU_MENU_RESULT_NONE;
+}
+
 static int go_back_in_menu_stack(void)
 {
     if (g_menu_stack != NULL) {
@@ -657,6 +686,14 @@ static void initialize(void)
     fs_emu_menu_item_set_activate_function(item, on_volume);
     //g_top_menu = g_list_append(g_top_menu, item);
     fs_emu_menu_append_item(g_top_menu, item);
+    // always on top item
+    item = fs_emu_menu_item_new();
+    fs_emu_menu_item_set_activate_function(item, on_always_on_top);
+    fs_emu_menu_append_item(g_top_menu, item);
+    // PAL / NTSC item
+    item = fs_emu_menu_item_new();
+    fs_emu_menu_item_set_activate_function(item, on_video_standard);
+    fs_emu_menu_append_item(g_top_menu, item);
 }
 
 void fs_emu_menu_init_opengl()
@@ -946,6 +983,32 @@ static void render_top_item(int mode, int index)
             fs_gl_blending(1);
             fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
             fs_emu_draw_texture(texture, x + 8, y - 2);
+        }
+        return;
+    }
+
+    x = x - 80;
+
+    if (index == 4) {
+        if (mode == 0) {
+            render_top_item_background(selected, x, y, 80, 60);
+            fs_gl_blending(1);
+            fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
+            fs_emu_draw_texture(fs_ml_always_on_top() ? TEXTURE_ON_TOP :
+                                TEXTURE_ON_TOP_OFF, x + 8, y - 2);
+        }
+        return;
+    }
+
+    x = x - 112;
+
+    if (index == 5) {
+        if (mode == 0 && g_is_ntsc) {
+            render_top_item_background(selected, x, y, 112, 60);
+            fs_gl_blending(1);
+            fs_gl_color4f(1.0, 1.0, 1.0, 1.0);
+            fs_emu_draw_texture(g_is_ntsc() ? TEXTURE_VIDEO_NTSC :
+                                TEXTURE_VIDEO_PAL, x + 8, y - 2);
         }
         return;
     }

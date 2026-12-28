@@ -26,7 +26,11 @@
 #define TEXTURE_STRETCH_NONE 21
 #define TEXTURE_BEZEL_LEFT_OVERLAY 22
 #define TEXTURE_BEZEL_RIGHT_OVERLAY 23
-#define TEXTURE_LAST 24
+#define TEXTURE_ON_TOP 24
+#define TEXTURE_ON_TOP_OFF 25
+#define TEXTURE_VIDEO_PAL 26
+#define TEXTURE_VIDEO_NTSC 27
+#define TEXTURE_LAST 28
 
 typedef struct _fs_emu_texture {
     unsigned int texture;

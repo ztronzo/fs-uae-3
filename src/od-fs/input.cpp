@@ -63,6 +63,16 @@ static int handle_custom_action(int action, int state)
             config_changed = 1;
         }
         return 1;
+    case INPUTEVENT_UAE_VIDEO_STANDARD:
+        if (state) {
+            changed_prefs.ntscmode = state == AMIGA_VIDEO_STANDARD_NTSC;
+            /* The clock of the CIA from the power supply: 50 or 60 Hz. */
+            if (changed_prefs.cs_ciaatod > 0) {
+                changed_prefs.cs_ciaatod = changed_prefs.ntscmode ? 2 : 1;
+            }
+            config_changed = 1;
+        }
+        return 1;
 #ifdef PROWIZARD
     case INPUTEVENT_UAE_MODULE_RIPPER:
         if (state) {

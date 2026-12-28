@@ -67,6 +67,10 @@ static texture_entry g_entries[] = {
     { 0, 0, 0, 0}, // TEXTURE_STRETCH_NONE
     { 0, 0, 0, 0}, // TEXTURE_BEZEL_LEFT_OVELAY
     { 0, 0, 0, 0}, // TEXTURE_BEZEL_RIGHT_OVELAY
+    { 0, 0, 0, 0}, // TEXTURE_ON_TOP
+    { 0, 0, 0, 0}, // TEXTURE_ON_TOP_OFF
+    { 0, 0, 0, 0}, // TEXTURE_VIDEO_PAL
+    { 0, 0, 0, 0}, // TEXTURE_VIDEO_NTSC
 };
 
 static void premultiply_image(fs_image *image)
@@ -381,6 +385,10 @@ static void initialize_atlas(fs_image *image)
                        "bezel/left-overlay.png");
     load_atlas_texture(image, TEXTURE_BEZEL_RIGHT_OVERLAY,
                        "bezel/right-overlay.png");
+    load_atlas_texture(image, TEXTURE_ON_TOP, "on-top.png");
+    load_atlas_texture(image, TEXTURE_ON_TOP_OFF, "on-top-off.png");
+    load_atlas_texture(image, TEXTURE_VIDEO_PAL, "video-pal.png");
+    load_atlas_texture(image, TEXTURE_VIDEO_NTSC, "video-ntsc.png");
 
     //fs_image_save_data("atlas-output-test.png", image->data,
     //        image->width, image->height, 4);

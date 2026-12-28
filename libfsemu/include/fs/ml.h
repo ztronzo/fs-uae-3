@@ -72,6 +72,10 @@ void fs_ml_input_add_controller_mappings(const char *controllers_dir,
 
 void fs_ml_activate_window_switcher(void);
 
+/* The window stays above all other windows (option always_on_top). */
+bool fs_ml_always_on_top(void);
+void fs_ml_set_always_on_top(bool on_top);
+
 static inline int64_t fs_ml_monotonic_time() {
     return fs_get_monotonic_time();
 }

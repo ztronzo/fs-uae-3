@@ -113,6 +113,10 @@ double amiga_get_cpu_throttle(void) {
     return changed_prefs.m68k_speed_throttle;
 }
 
+int amiga_is_ntsc(void) {
+    return changed_prefs.ntscmode;
+}
+
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value) {
     addrbank *bank = &get_mem_bank(address);
     if (!(bank->flags & ABFLAG_RAM) || !valid_address(address, size)) {
