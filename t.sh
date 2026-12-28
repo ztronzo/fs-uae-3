@@ -1,4 +1,4 @@
-sw_vers -productVersion
+sw_vers -productVersion; uname -m; if [ "$(uname -m)" = arm64 ] && [ $1 = x86-64 ]; then /usr/sbin/softwareupdate --install-rosetta --agree-to-license | tail -1; fi
 R=$PWD/AL; S=$R/FS-UAE/System/FS-UAE-3; mkdir -p $S $R/FS-UAE/Cache/run1
 printf '[fs-uae]\n' > $R/FS-UAE/Portable.ini
 printf '[fs-uae]\namiga_model = A500\nkickstart_file = internal\nfullscreen = 0\n' > $R/t.fs-uae
