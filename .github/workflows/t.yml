@@ -1,0 +1,17 @@
+name: Launcher on a Mac
+on: [push]
+permissions: { contents: read }
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, a: ARM64 }
+          - { runner: macos-15, a: ARM64 }
+          - { runner: macos-15-intel, a: x86-64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash t.sh ${{ matrix.a }}
