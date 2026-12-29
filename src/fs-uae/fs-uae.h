@@ -112,6 +112,7 @@ extern char *g_fs_uae_config_file_path;
 extern char *g_fs_uae_config_dir_path;
 
 extern int g_fs_uae_state_number;
+int fs_uae_state_0_slot(void);
 extern int g_fs_uae_last_input_event;
 extern int g_fs_uae_last_input_event_state;
 

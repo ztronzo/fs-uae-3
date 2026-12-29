@@ -394,6 +394,22 @@ static void check_speed(int64_t busy)
     }
 }
 
+/* Option load_state_0_slot. */
+static int g_state_0_slot = -1;
+
+/* The number (1-9) for which "Saved State 0.uss" is loaded, or 0. In net play
+ * the players have the state the game started from as number 0, while the host
+ * may have it as number 3: loading 3 must then give everyone that same state.
+ * When 3 is saved during the game, everyone has the same number 3. */
+int fs_uae_state_0_slot(void)
+{
+    if (g_state_0_slot == -1) {
+        int slot = fs_config_get_int("load_state_0_slot");
+        g_state_0_slot = slot >= 1 && slot <= 9 ? slot : 0;
+    }
+    return g_state_0_slot;
+}
+
 void fs_uae_process_input_event(int line, int action, int state, int playback)
 {
     static int first_time = 1;
@@ -468,6 +484,17 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
         }
         fs_emu_menu_update_current();
         // this event must be passed on to the Amiga core
+    }
+
+    int state_0_slot = fs_uae_state_0_slot();
+    if (state_0_slot > 0) {
+        if (action == INPUTEVENT_SPC_STATERESTORE1 - 1 + state_0_slot) {
+            fs_log("loading state 0 for number %d\n", state_0_slot);
+            action = INPUTEVENT_SPC_STATERESTORE;
+        } else if (action == INPUTEVENT_SPC_STATESAVE1 - 1 + state_0_slot &&
+                   state) {
+            g_state_0_slot = 0;
+        }
     }
 
     int record_event = 1;

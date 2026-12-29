@@ -327,6 +327,17 @@ static void update_save_state_item(fs_emu_menu_item* item, int slot,
     }
 }
 
+/* What is loaded for this slot, see fs_uae_state_0_slot. */
+static int load_slot(int slot) {
+    return slot + 1 == fs_uae_state_0_slot() ? STATE_0_SLOT : slot;
+}
+
+static void update_load_states_menu(fs_emu_menu *menu) {
+    for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
+        update_save_state_item(menu->items[1 + i], load_slot(i), 0);
+    }
+}
+
 static void update_save_states_menu(fs_emu_menu *menu) {
     for (int i = 0; i < NUM_SAVE_SLOTS; i++) {
         fs_emu_menu_item *item = menu->items[1 + i];
@@ -382,7 +393,7 @@ static int load_states_menu_function(fs_emu_menu_item *unused,
     fs_emu_log("load_states_menu_function\n");
     fs_emu_menu_item *item;
     fs_emu_menu *menu = fs_emu_menu_new();
-    fs_emu_menu_set_update_function(menu, update_save_states_menu);
+    fs_emu_menu_set_update_function(menu, update_load_states_menu);
 
     item = fs_emu_menu_item_new();
     fs_emu_menu_append_item(menu, item);
@@ -393,13 +404,15 @@ static int load_states_menu_function(fs_emu_menu_item *unused,
         item = fs_emu_menu_item_new();
         fs_emu_menu_append_item(menu, item);
         fs_emu_menu_item_set_idata(item, i);
-        fs_emu_menu_item_set_enabled(item, check_save_state_exists(i));
+        fs_emu_menu_item_set_enabled(
+                item, check_save_state_exists(load_slot(i)));
         fs_emu_menu_item_set_activate_function(item,
                 //save_state_menu_function);
                 load_function);
     }
 
-    char *state_0 = check_save_state(STATE_0_SLOT);
+    char *state_0 = fs_uae_state_0_slot() == 0 ?
+            check_save_state(STATE_0_SLOT) : NULL;
     if (state_0) {
         char *title = g_strdup_printf("%s (0)", state_0);
         item = fs_emu_menu_item_new();

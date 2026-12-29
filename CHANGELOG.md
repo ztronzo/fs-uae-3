@@ -26,7 +26,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - A message when the computer is too slow for the game (option speed_warning), and option cpu_throttle_auto: the CPU throttle is lowered by itself until the game runs at full speed. In net play for every player at the same time.
 - Option mouse_calibration: the pointer of the Amiga moves as far on the screen as the pointer of the computer.
 - The CPU throttle can be changed in the menu in steps of 1000 while the Amiga runs, when a throttle or JIT is used. In net play it changes for every player at the same time.
-- Saved state 0 (load_state = 0, action_save_state_0 and action_restore_state_0): for front-ends, so that no state of the player is overwritten.
+- Saved state 0 (load_state = 0, action_save_state_0 and action_restore_state_0): for front-ends, so that no state of the player is overwritten. Option load_state_0_slot: the number for which it is loaded.
 - Options joystick_port_N_mouse_wheel_up and joystick_port_N_mouse_wheel_down: assign an input action to the wheel of the mouse in port N. The wheel also moves in the menu.
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.
 - Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc.
