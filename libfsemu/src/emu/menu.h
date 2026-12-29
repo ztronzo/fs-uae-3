@@ -23,6 +23,9 @@ void fs_emu_menu_init_opengl(void);
 void fs_emu_menu_render(double transition);
 void fs_emu_menu_function(int action, int state);
 
+/* The pin in the menu, and Mod + L: with a notification. */
+void fse_toggle_always_on_top(void);
+
 extern int g_fs_emu_menu_mode;
 extern const char* g_fs_emu_key_names[];
 

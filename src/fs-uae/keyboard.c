@@ -181,6 +181,7 @@ static fs_emu_key_translation g_default_keymap[] = {
     { FS_ML_KEY_F,            MOD, FS_EMU_ACTION_FULLSCREEN },
     { FS_ML_KEY_G,            MOD, FS_EMU_ACTION_GRAB_INPUT },
     { FS_ML_KEY_K,            MOD, FS_EMU_ACTION_FULL_KEYBOARD },
+    { FS_ML_KEY_L,            MOD, FSE_ACTION_ALWAYS_ON_TOP },
     { FS_ML_KEY_M,            MOD, FS_EMU_ACTION_VOLUME_MUTE },
     { FS_ML_KEY_N,            MOD, INPUTEVENT_UAE_MUTE_FLOPPY_SOUNDS },
     { FS_ML_KEY_P,            MOD, FS_EMU_ACTION_PAUSE },

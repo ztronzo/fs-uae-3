@@ -30,6 +30,7 @@
 #include "video.h"
 #include "libfsemu.h"
 #include "input.h"
+#include "menu.h"
 #include <stdlib.h>
 
 static const char* g_taunts[] = {
@@ -165,6 +166,11 @@ void fs_emu_handle_libfsemu_action(int action, int state)
     case FSE_ACTION_CYCLE_STRETCH_MODE:
         if (state) {
             fse_cycle_stretch_mode();
+        }
+        break;
+    case FSE_ACTION_ALWAYS_ON_TOP:
+        if (state) {
+            fse_toggle_always_on_top();
         }
         break;
     }

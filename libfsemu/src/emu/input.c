@@ -823,6 +823,10 @@ void fs_emu_set_actions(fs_emu_action *actions)
     g_actions[k].flags = 0;
     g_actions[k++].input_event = FSE_ACTION_CYCLE_STRETCH_MODE;
 
+    g_actions[k].name = "action_always_on_top";
+    g_actions[k].flags = 0;
+    g_actions[k++].input_event = FSE_ACTION_ALWAYS_ON_TOP;
+
     g_actions[k].name = "";
     g_actions[k].flags = 0;
     g_actions[k++].input_event = FS_EMU_ACTION_LAST;

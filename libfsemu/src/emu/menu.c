@@ -185,13 +185,18 @@ static int on_video_standard(fs_emu_menu_item *item, void **result_data)
     return FS_EMU_MENU_RESULT_NONE;
 }
 
-static int on_always_on_top(fs_emu_menu_item *item, void **result_data)
+void fse_toggle_always_on_top(void)
 {
     bool on_top = !fs_ml_always_on_top();
-    fs_emu_log("on_always_on_top selected from menu: %d\n", on_top);
+    fs_emu_log("always on top: %d\n", on_top);
     fs_ml_set_always_on_top(on_top);
     fse_notify(0, on_top ? _("Window always on top: on") :
                            _("Window always on top: off"));
+}
+
+static int on_always_on_top(fs_emu_menu_item *item, void **result_data)
+{
+    fse_toggle_always_on_top();
     return FS_EMU_MENU_RESULT_NONE;
 }
 

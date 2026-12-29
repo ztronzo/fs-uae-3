@@ -22,6 +22,7 @@ Input control:
 - Use <kbd>Mod</kbd>+<kbd>G</kbd> to release or acquire the input grab. You can also use the middle mouse button, or enter the menu.
 - Use <kbd>Mod</kbd>+<kbd>K</kbd> to enable full keyboard emulation. This disables the modifier key to make it usable in emulation. In order to disable full keyboard emulation you need to press <kbd>AltMod</kbd>+<kbd>K</kbd>. This will usually be <kbd>F12</kbd>+<kbd>K</kbd>. Please see the "alternative modifier keys" section.
 - Use <kbd>Mod</kbd>+<kbd>Up</kbd> when you need to press Amiga cursor up and joystick emulation is enabled. Similar for <kbd>Mod</kbd>+<kbd>Down</kbd>, <kbd>Mod</kbd>+<kbd>Left</kbd> and <kbd>Mod</kbd>+<kbd>Right</kbd>.
+- Use <kbd>Mod</kbd>+<kbd>L</kbd> to keep the window on top of all other windows (press again to stop).
 
 Emulation control:
 

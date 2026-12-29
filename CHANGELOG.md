@@ -16,7 +16,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - The debugger (option console_debugger, F12+D) has a console window on Windows. It is not available in net play.
 - Keys can be mapped together with End held (keyboard_key_end_pause = action_warp), and F11 and F12 together with Shift, Ctrl or Alt (keyboard_key_shift_f12 = action_enter_debugger).
 - Auto-Mouse On / Off in the menu of the mouse port, for the automatic change between mouse and joystick mode. The joystick port has it too with option joystick_port_1_autoswitch (1: on, 0: off, but in the menu).
-- Two icons at the top of the F12 menu: PAL / NTSC (for all players in net play), and the window always on top. Option always_on_top works on all systems.
+- Two icons at the top of the F12 menu: PAL / NTSC (for all players in net play), and the window always on top. Alt+L and F12+L (action_always_on_top) do the same as the second one. Option always_on_top works on all systems.
 - The controller rumbles when something happens in the game, such as losing a life: options rumble_1, rumble_2... say what to look for in the memory of the Amiga. Option rumble = 0 switches it off.
 - Option joystick_port_N_mode_watch: the mode of a port follows the game's own controller setting in its memory.
 - Light pens and light guns work: joystick_port_N_mode = light pen or light gun, moved with the mouse. The pen no longer runs away, and the position the game reads is where the crosshair is.
