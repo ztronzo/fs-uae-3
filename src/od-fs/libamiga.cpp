@@ -10,6 +10,7 @@
 #include "uae/memory.h"
 #include "autoconf.h"
 #include "options.h"
+#include "newcpu.h"
 #include "blkdev.h"
 #include "clipboard.h"
 #include "custom.h"
@@ -132,6 +133,10 @@ int amiga_peek_ram(uint32_t address, int size, uint32_t *value) {
     }
     *value = v;
     return 1;
+}
+
+int amiga_watch_opcode(uint16_t opcode, amiga_opcode_function *function) {
+    return uae_watch_opcode(opcode, function);
 }
 
 int amiga_get_vsync_counter() {

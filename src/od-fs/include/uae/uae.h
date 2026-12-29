@@ -41,6 +41,10 @@ void amiga_set_warp_sound(int enable);
 /* Reads from the Amiga's memory without the Amiga noticing. Returns 0 when
  * there is no RAM (custom chips, ROM). size is 1, 2 or 4 bytes. */
 int amiga_peek_ram(uint32_t address, int size, uint32_t *value);
+/* Calls the function, in the emulation thread, each time an instruction with
+ * this opcode is about to be executed. Not with the JIT compiler: returns 0. */
+typedef void (amiga_opcode_function)(uint32_t pc, uint16_t opcode);
+int amiga_watch_opcode(uint16_t opcode, amiga_opcode_function *function);
 void amiga_set_vsync_counter(int vsync_counter);
 
 typedef void (uae_callback_function)(void *data);

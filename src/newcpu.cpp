@@ -1361,6 +1361,64 @@ static const struct cputbl *cputbls[6][6] =
 	{ op_smalltbl_0_ff, op_smalltbl_40_ff, op_smalltbl_50_ff, op_smalltbl_24_ff, op_smalltbl_24_ff, op_smalltbl_33_ff }
 };
 
+#ifdef FSUAE
+/* Tells the front-end when an instruction is about to be executed, without
+ * changing the memory or the timing of the Amiga: only the functions of the
+ * few opcodes it wants to know about are replaced. Not with the JIT compiler,
+ * whose code does not come here. */
+
+#define MAX_WATCHED_OPCODES 32
+
+static struct {
+	uae_u16 opcode;
+	cpuop_func *handler;
+} watched_opcodes[MAX_WATCHED_OPCODES];
+static int watched_opcode_count;
+static void (*opcode_callback)(uae_u32 pc, uae_u16 opcode);
+
+static uae_u32 REGPARAM2 op_watched (uae_u32 opcode)
+{
+	for (int i = 0; i < watched_opcode_count; i++) {
+		if (watched_opcodes[i].opcode == opcode) {
+			opcode_callback (m68k_getpc (), opcode);
+			return watched_opcodes[i].handler (opcode);
+		}
+	}
+	return op_illg_1 (opcode);
+}
+
+static void install_watched_opcodes (void)
+{
+	if (currprefs.cachesize)
+		return;
+	for (int i = 0; i < watched_opcode_count; i++) {
+		uae_u16 opcode = watched_opcodes[i].opcode;
+		if (cpufunctbl[opcode] != op_watched) {
+			watched_opcodes[i].handler = cpufunctbl[opcode];
+			cpufunctbl[opcode] = op_watched;
+		}
+	}
+}
+
+/* From the emulation thread, between two instructions. Returns 0 when it is
+ * not possible. */
+int uae_watch_opcode (uae_u16 opcode, void (*callback)(uae_u32 pc, uae_u16 opcode))
+{
+	if (currprefs.cachesize)
+		return 0;
+	opcode_callback = callback;
+	for (int i = 0; i < watched_opcode_count; i++) {
+		if (watched_opcodes[i].opcode == opcode)
+			return 1;
+	}
+	if (watched_opcode_count == MAX_WATCHED_OPCODES)
+		return 0;
+	watched_opcodes[watched_opcode_count++].opcode = opcode;
+	install_watched_opcodes ();
+	return 1;
+}
+#endif
+
 static void build_cpufunctbl (void)
 {
 	int i, opcnt;
@@ -1516,6 +1574,9 @@ static void build_cpufunctbl (void)
 	write_log(_T("\n"));
 
 	set_cpu_caches (true);
+#ifdef FSUAE
+	install_watched_opcodes ();
+#endif
 }
 
 #define CYCLES_DIV 8192

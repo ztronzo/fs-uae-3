@@ -78,6 +78,12 @@ static bool needmman (void)
 #endif
 	return true;
 #endif
+#if defined(FSUAE) && defined(JIT) && defined(CPU_64_BIT)
+	/* The JIT compiler needs the memory below 4 GB with 24-bit addressing
+	 * (A1200) too. On Windows it is always there. */
+	if (currprefs.cachesize && currprefs.cpu_model >= 68020)
+		return true;
+#endif
 	if (canjit ())
 		return true;
 	return false;

@@ -674,6 +674,9 @@ extern const struct cputbl op_smalltbl_12_ff[]; // prefetch
 extern const struct cputbl op_smalltbl_14_ff[]; // CE
 
 extern cpuop_func *cpufunctbl[65536] ASM_SYM_FOR_FUNC ("cpufunctbl");
+#ifdef FSUAE
+extern int uae_watch_opcode (uae_u16 opcode, void (*callback)(uae_u32 pc, uae_u16 opcode));
+#endif
 
 #ifdef JIT
 extern void flush_icache(uaecptr, int);

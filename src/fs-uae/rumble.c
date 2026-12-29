@@ -23,12 +23,18 @@
  *   below N, above N), vib and the strength of the large and the small motor
  *   in percent, and how long in milliseconds. port N: the controller in that
  *   port, else the one in port 1, or this player's in net play.
- * The memory is only read, once per frame, so this does not affect the Amiga
- * or net play. */
+ *   rumble_3 = opcode $74C0 49F8 015C 522C 0001 vib 40 40 200
+ * opcode: the game executes the instruction at this address, whose bytes are
+ *   these. Then no find line is needed. The address * is any address, for a
+ *   game which is not always in the same place. The bytes can be longer than
+ *   the instruction, to be sure it is the right one.
+ * The memory is only read, once per frame or before the instruction, so this
+ * does not affect the Amiga or net play. */
 
 #define MAX_LINES 64
 #define MAX_FINDS 16
 #define MAX_WATCHES 32
+#define MAX_OPCODES 32
 #define MAX_FIND_BYTES 32
 #define MAX_LOGGED 100
 
@@ -57,6 +63,19 @@ typedef struct {
     uint32_t last;
 } rumble_watch;
 
+typedef struct {
+    /* Where, and the bytes. */
+    rumble_find code;
+    bool any_address;
+    /* What it does (the condition is not used). */
+    rumble_watch effect;
+    /* Set when the instruction is executed, until the end of the frame. */
+    bool hit;
+} rumble_opcode;
+
+static rumble_opcode g_opcodes[MAX_OPCODES];
+static int g_opcode_count;
+static bool g_opcodes_watched;
 static rumble_find g_finds[MAX_FINDS];
 static int g_find_count;
 static rumble_watch g_watches[MAX_WATCHES];
@@ -81,16 +100,11 @@ static bool parse_number(const char *s, uint32_t *value)
     return *end == 0;
 }
 
-static bool parse_find(char **parts, int count)
+/* The bytes from parts[i] on. */
+static bool parse_bytes(char **parts, int i, int count, rumble_find *result)
 {
-    if (count < 3 || g_find_count == MAX_FINDS) {
-        return false;
-    }
-    rumble_find find = {};
-    if (!parse_number(parts[1], &find.address)) {
-        return false;
-    }
-    for (int i = 2; i < count; i++) {
+    rumble_find find = *result;
+    for (; i < count; i++) {
         size_t len = strlen(parts[i]);
         if (len % 2 != 0) {
             return false;
@@ -107,6 +121,20 @@ static bool parse_find(char **parts, int count)
     if (find.count < 2) {
         return false;
     }
+    *result = find;
+    return true;
+}
+
+static bool parse_find(char **parts, int count)
+{
+    if (count < 3 || g_find_count == MAX_FINDS) {
+        return false;
+    }
+    rumble_find find = {};
+    if (!parse_number(parts[1], &find.address) ||
+            !parse_bytes(parts, 2, count, &find)) {
+        return false;
+    }
     g_finds[g_find_count++] = find;
     return true;
 }
@@ -121,40 +149,12 @@ static bool parse_percent(const char *s, int *value)
     return true;
 }
 
-static bool parse_watch(char **parts, int count)
+/* "vib 50 50 250" and "port N", from parts[i] on. */
+static bool parse_effect(char **parts, int i, int count, rumble_watch *effect)
 {
-    if (count < 6 || g_watch_count == MAX_WATCHES) {
-        return false;
-    }
-    rumble_watch watch = {};
+    rumble_watch watch = *effect;
     watch.port = -1;
     watch.duration = 1000;
-    if (!parse_number(parts[1], &watch.address)) {
-        return false;
-    }
-    if (g_ascii_strcasecmp(parts[2], "b") == 0) {
-        watch.size = 1;
-    } else if (g_ascii_strcasecmp(parts[2], "w") == 0) {
-        watch.size = 2;
-    } else if (g_ascii_strcasecmp(parts[2], "l") == 0) {
-        watch.size = 4;
-    } else {
-        return false;
-    }
-    watch.condition = -1;
-    for (int i = 0; g_conditions[i]; i++) {
-        if (g_ascii_strcasecmp(parts[3], g_conditions[i]) == 0) {
-            watch.condition = i;
-        }
-    }
-    int i = 4;
-    if (watch.condition < 0) {
-        return false;
-    }
-    if (watch.condition >= COND_EQ && !parse_number(parts[i++],
-                                                    &watch.operand)) {
-        return false;
-    }
     bool vib = false;
     while (i < count) {
         uint32_t n;
@@ -183,8 +183,109 @@ static bool parse_watch(char **parts, int count)
     if (!vib) {
         return false;
     }
+    *effect = watch;
+    return true;
+}
+
+static bool parse_watch(char **parts, int count)
+{
+    if (count < 6 || g_watch_count == MAX_WATCHES) {
+        return false;
+    }
+    rumble_watch watch = {};
+    if (!parse_number(parts[1], &watch.address)) {
+        return false;
+    }
+    if (g_ascii_strcasecmp(parts[2], "b") == 0) {
+        watch.size = 1;
+    } else if (g_ascii_strcasecmp(parts[2], "w") == 0) {
+        watch.size = 2;
+    } else if (g_ascii_strcasecmp(parts[2], "l") == 0) {
+        watch.size = 4;
+    } else {
+        return false;
+    }
+    watch.condition = -1;
+    for (int i = 0; g_conditions[i]; i++) {
+        if (g_ascii_strcasecmp(parts[3], g_conditions[i]) == 0) {
+            watch.condition = i;
+        }
+    }
+    int i = 4;
+    if (watch.condition < 0) {
+        return false;
+    }
+    if (watch.condition >= COND_EQ && !parse_number(parts[i++],
+                                                    &watch.operand)) {
+        return false;
+    }
+    if (!parse_effect(parts, i, count, &watch)) {
+        return false;
+    }
     g_watches[g_watch_count++] = watch;
     return true;
+}
+
+static bool parse_opcode(char **parts, int count)
+{
+    if (count < 5 || g_opcode_count == MAX_OPCODES) {
+        return false;
+    }
+    rumble_opcode opcode = {};
+    if (strcmp(parts[1], "*") == 0) {
+        opcode.any_address = true;
+    } else if (!parse_number(parts[1], &opcode.code.address)) {
+        return false;
+    }
+    int i = 2;
+    while (i < count && g_ascii_strcasecmp(parts[i], "vib") != 0 &&
+            g_ascii_strcasecmp(parts[i], "port") != 0) {
+        i++;
+    }
+    if (!parse_bytes(parts, 2, i, &opcode.code) ||
+            !parse_effect(parts, i, count, &opcode.effect)) {
+        return false;
+    }
+    g_opcodes[g_opcode_count++] = opcode;
+    return true;
+}
+
+static bool bytes_at(uint32_t address, const rumble_find *find)
+{
+    int k = 0;
+    uint32_t value;
+    while (k < find->count && amiga_peek_ram(address + k, 1, &value) &&
+            value == find->bytes[k]) {
+        k++;
+    }
+    return k == find->count;
+}
+
+/* An instruction with one of the opcodes is about to be executed. */
+static void on_opcode(uint32_t pc, uint16_t opcode)
+{
+    for (int i = 0; i < g_opcode_count; i++) {
+        rumble_opcode *o = &g_opcodes[i];
+        if (!o->hit && (o->any_address || o->code.address == pc) &&
+                (o->code.bytes[0] << 8 | o->code.bytes[1]) == opcode &&
+                bytes_at(pc, &o->code)) {
+            o->effect.address = pc;
+            o->hit = true;
+        }
+    }
+}
+
+static void watch_opcodes(void)
+{
+    g_opcodes_watched = true;
+    for (int i = 0; i < g_opcode_count; i++) {
+        const uint8_t *bytes = g_opcodes[i].code.bytes;
+        if (!amiga_watch_opcode(bytes[0] << 8 | bytes[1], on_opcode)) {
+            fs_log("[RUMBLE] opcode lines do not work with the JIT compiler\n");
+            g_opcode_count = 0;
+            return;
+        }
+    }
 }
 
 void fs_uae_init_rumble(void)
@@ -211,6 +312,8 @@ void fs_uae_init_rumble(void)
                 ok = parse_find(p, count);
             } else if (count > 0 && g_ascii_strcasecmp(p[0], "watch") == 0) {
                 ok = parse_watch(p, count);
+            } else if (count > 0 && g_ascii_strcasecmp(p[0], "opcode") == 0) {
+                ok = parse_opcode(p, count);
             }
             if (ok) {
                 fs_log("[RUMBLE] %s = %s\n", key, value);
@@ -231,15 +334,7 @@ void fs_uae_init_rumble(void)
 static bool find_game(void)
 {
     for (int i = 0; i < g_find_count; i++) {
-        const rumble_find *find = &g_finds[i];
-        int k = 0;
-        uint32_t value;
-        while (k < find->count &&
-                amiga_peek_ram(find->address + k, 1, &value) &&
-                value == find->bytes[k]) {
-            k++;
-        }
-        if (k == find->count) {
+        if (bytes_at(g_finds[i].address, &g_finds[i])) {
             return true;
         }
     }
@@ -291,9 +386,15 @@ static void rumble(const rumble_watch *watch, uint32_t value)
     }
     if (logged < MAX_LOGGED) {
         logged++;
-        fs_log("[RUMBLE] Frame %d: $%X %u -> %u, port %d, device %d: %s\n",
-               g_fs_uae_frame, watch->address, watch->last, value, port,
-               device, result);
+        if (watch->size == 0) {
+            fs_log("[RUMBLE] Frame %d: opcode at $%X, port %d, device %d: "
+                   "%s\n", g_fs_uae_frame, watch->address, port, device,
+                   result);
+        } else {
+            fs_log("[RUMBLE] Frame %d: $%X %u -> %u, port %d, device %d: "
+                   "%s\n", g_fs_uae_frame, watch->address, watch->last,
+                   value, port, device, result);
+        }
     }
 }
 
@@ -318,6 +419,19 @@ static bool condition_met(const rumble_watch *watch, uint32_t value)
 
 void fs_uae_update_rumble(void)
 {
+    if (g_opcode_count > 0) {
+        if (!g_opcodes_watched) {
+            watch_opcodes();
+        }
+        for (int i = 0; i < g_opcode_count; i++) {
+            if (g_opcodes[i].hit) {
+                g_opcodes[i].hit = false;
+                if (!amiga_is_warp_mode()) {
+                    rumble(&g_opcodes[i].effect, 0);
+                }
+            }
+        }
+    }
     if (g_watch_count == 0) {
         return;
     }

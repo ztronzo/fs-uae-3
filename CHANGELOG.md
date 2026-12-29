@@ -17,7 +17,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Keys can be mapped together with End held (keyboard_key_end_pause = action_warp), and F11 and F12 together with Shift, Ctrl or Alt (keyboard_key_shift_f12 = action_enter_debugger).
 - Auto-Mouse On / Off in the menu of the mouse port, for the automatic change between mouse and joystick mode. The joystick port has it too with option joystick_port_1_autoswitch (1: on, 0: off, but in the menu).
 - Two icons at the top of the F12 menu: PAL / NTSC (for all players in net play), and the window always on top. Alt+L and F12+L (action_always_on_top) do the same as the second one. Option always_on_top works on all systems.
-- The controller rumbles when something happens in the game, such as losing a life: options rumble_1, rumble_2... say what to look for in the memory of the Amiga. Option rumble = 0 switches it off.
+- The controller rumbles when something happens in the game, such as losing a life: options rumble_1, rumble_2... say what to look for in the memory of the Amiga (watch), or which instruction of the game (opcode). Option rumble = 0 switches it off.
 - Option joystick_port_N_mode_watch: the mode of a port follows the game's own controller setting in its memory.
 - Light pens and light guns work: joystick_port_N_mode = light pen or light gun, moved with the mouse. The pen no longer runs away, and the position the game reads is where the crosshair is.
 - AGA: each playfield scrolls by half pixels by itself. The half pixels of playfield 1 also moved playfield 2, and those of playfield 2 were ignored (rows of the picture shifted by a pixel, for example the background in Worms: The Director's Cut).
@@ -77,6 +77,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 
 ### Fixed
 
+- The A1200 with jit_compiler = 1 no longer stops with "64-bit pointer" on Linux and Intel Macs: the memory is reserved below 4 GB with 24-bit addressing too.
 - Collisions of sprites with the bitplanes, when no bitplane is enabled in CLXCON: only reported where there is a sprite, as on the Amiga and in WinUAE, not always for all sprites (Jumpman Junior: the pickups on level 2 killed the player).
 - The bundled controller configs (named by the controller's SDL GUID) are found again: SDL 2.26 and newer put a checksum of the controller's name in the GUID, which the configs, from before, do not have. A GUID without its config is now also tried without the checksum, as SDL does.
 - Better handling of (weird) joystick devices with newlines in name.
