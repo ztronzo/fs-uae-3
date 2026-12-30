@@ -8998,6 +8998,15 @@ int amiga_handle_input_event (int nr, int state, int max,
         break;
     }
 
+    if (!state && !autofire) {
+        /* Auto-fire was on when the button was pressed, and is off now: it
+         * must stop too, or it goes on for ever. */
+        int idx = check_input_queue (nr);
+        if (idx >= 0 && input_queue[idx].nextlinecnt >= 0) {
+            queue_input_event (nr, NULL, -1, 0, 0, 1);
+        }
+    }
+
     return handle_input_event (nr, state, max, autofire, canstopplayback,
             playbackevent);
 }

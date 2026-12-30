@@ -410,8 +410,44 @@ int fs_uae_state_0_slot(void)
     return g_state_0_slot;
 }
 
+#ifdef WITH_NETPLAY
+/* The buttons, directions and keys which are held down now, by any player. */
+#define MAX_HELD_ACTION INPUTEVENT_AUTOFIRE_END
+static bool g_held_actions[MAX_HELD_ACTION];
+
+static void update_held_action(int action, int state)
+{
+    if ((action > 0 && action < INPUTEVENT_SPC_START &&
+            action != INPUTEVENT_KEY_CAPS_LOCK) ||
+            (action > INPUTEVENT_AUTOFIRE_BEGIN &&
+            action < INPUTEVENT_AUTOFIRE_END)) {
+        g_held_actions[action] = state != 0;
+    }
+}
+
+/* The connection has ended, and the game goes on alone: what the others held
+ * down is never released by them, and a release of this player may be lost. */
+static void check_net_play_ended(void)
+{
+    static bool was_connected = false;
+    bool connected = fs_emu_netplay_connected();
+    if (was_connected && !connected) {
+        for (int i = 0; i < MAX_HELD_ACTION; i++) {
+            if (g_held_actions[i]) {
+                fs_log("net play has ended, releasing input event %d\n", i);
+                fs_uae_process_input_event(0, i, 0, 0);
+            }
+        }
+    }
+    was_connected = connected;
+}
+#endif
+
 void fs_uae_process_input_event(int line, int action, int state, int playback)
 {
+#ifdef WITH_NETPLAY
+    update_held_action(action, state);
+#endif
     static int first_time = 1;
     if (first_time == 1) {
         first_time = 0;
@@ -721,6 +757,7 @@ static void event_handler(int line)
     check_speed(busy);
 #ifdef WITH_NETPLAY
     fs_emu_netplay_update_warp(amiga_is_warp_mode());
+    check_net_play_ended();
 #endif
     if (g_fs_uae_frame == 1) {
         if (!fs_emu_netplay_enabled()) {

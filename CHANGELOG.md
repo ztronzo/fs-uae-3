@@ -31,6 +31,8 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.
 - Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc. The AmigaLive server keeps a speed set by a player (!fps 45) until !fps auto, !pal or !ntsc.
 - Net play: the menu shows which player has a controller in a port.
+- Net play: when the connection ends, buttons and directions which were held down are released.
+- Auto-fire no longer goes on for ever when it is switched off while the button is held down.
 - Net play: while waiting for the game to start, the screen shows who is connected and their ping, and has the chat (Tab: on / off). F10 leaves. When nobody new came for 12 seconds, F6 starts the game without the missing players (needs the AmigaLive net play server).
 - Net play: while it cannot connect to the server it keeps trying, and F6 starts the game in offline mode, F10 leaves. Both work at once, also while a server does not answer.
 - Net play / deterministic mode: the battery-backed clock runs, from 1994-01-01 12:00, instead of standing still in 1970.
