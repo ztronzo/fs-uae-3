@@ -29,7 +29,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 - Saved state 0 (load_state = 0, action_save_state_0 and action_restore_state_0): for front-ends, so that no state of the player is overwritten. Option load_state_0_slot: the number for which it is loaded.
 - Options joystick_port_N_mouse_wheel_up and joystick_port_N_mouse_wheel_down: assign an input action to the wheel of the mouse in port N. The wheel also moves in the menu.
 - Option mouse_requires_grab: the mouse is only used by the Amiga while it is grabbed, for net play games where players take turns with the mouse.
-- Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc.
+- Net play: tells the server when the Amiga switches between PAL and NTSC. Option netplay_auto_ntsc. The AmigaLive server keeps a speed set by a player (!fps 45) until !fps auto, !pal or !ntsc.
 - Net play: the menu shows which player has a controller in a port.
 - Net play: while waiting for the game to start, the screen shows who is connected and their ping, and has the chat (Tab: on / off). F10 leaves. When nobody new came for 12 seconds, F6 starts the game without the missing players (needs the AmigaLive net play server).
 - Net play: while it cannot connect to the server it keeps trying, and F6 starts the game in offline mode, F10 leaves. Both work at once, also while a server does not answer.

@@ -558,6 +558,13 @@ static char g_text_buffer[FSE_MAX_CHAT_STRING_LENGTH + 1];
  * frame, but one request is enough: player 1 asks at first, and the others
  * only when the server has not confirmed it after a while. */
 
+/* Written in a way that nobody types: a server which keeps a speed set by a
+ * player ("!fps 45") can tell these requests from typed ones. Other servers
+ * don't look at capitals. */
+#define AUTO_NTSC "!nTsC"
+#define AUTO_PAL "!pAl"
+#define AUTO_FPS "!fPs"
+
 #define RATE_SETTLE_TIME (2 * 1000000)
 #define RATE_PLAYER_TIME (3 * 1000000)
 
@@ -606,7 +613,7 @@ void fs_emu_netplay_update_refresh_rate(double hz)
     fs_mutex_unlock(g_rate_mutex);
     if (ask) {
         fs_log("[NETPLAY] Amiga is now at %0.2f Hz\n", hz);
-        fs_emu_netplay_say(rate == 60 ? "!NTSC" : "!PAL");
+        fs_emu_netplay_say(rate == 60 ? AUTO_NTSC : AUTO_PAL);
     }
 }
 
@@ -676,11 +683,11 @@ void fs_emu_netplay_update_warp(bool warp)
                MAX(0, g_fs_emu_netplay_player) * WARP_PLAYER_TIME) {
         handled = warp;
         if (warp) {
-            char *text = g_strdup_printf("!FPS %d", fps);
+            char *text = g_strdup_printf(AUTO_FPS " %d", fps);
             fs_emu_netplay_say(text);
             g_free(text);
         } else {
-            fs_emu_netplay_say(ntsc ? "!NTSC" : "!PAL");
+            fs_emu_netplay_say(ntsc ? AUTO_NTSC : AUTO_PAL);
         }
     }
 }
