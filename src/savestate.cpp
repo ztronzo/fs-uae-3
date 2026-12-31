@@ -426,6 +426,8 @@ static uae_u8 *restore_chunk (struct zfile *f, TCHAR *name, unsigned int *len, u
 		&& _tcscmp (name, _T("PRAM")) != 0
 		&& _tcscmp (name, _T("A3K1")) != 0
 		&& _tcscmp (name, _T("A3K2")) != 0
+		&& _tcscmp (name, _T("CUM1")) != 0
+		&& _tcscmp (name, _T("CUM2")) != 0
 		&& _tcscmp (name, _T("BORO")) != 0
 	)
 	{
@@ -559,6 +561,12 @@ void restore_state (const TCHAR *filename)
 			continue;
 		} else if (!_tcscmp (name, _T("A3K2"))) {
 			restore_a3000hram (totallen, filepos);
+			continue;
+		} else if (!_tcscmp (name, _T("CUM1"))) {
+			restore_custmem (totallen, filepos, 0);
+			continue;
+		} else if (!_tcscmp (name, _T("CUM2"))) {
+			restore_custmem (totallen, filepos, 1);
 			continue;
 #ifdef AUTOCONFIG
 		} else if (!_tcscmp (name, _T("FRAM"))) {
@@ -822,6 +830,10 @@ static void save_rams (struct zfile *f, int comp)
 	save_chunk (f, dst, len, _T("A3K1"), comp);
 	dst = save_a3000hram (&len);
 	save_chunk (f, dst, len, _T("A3K2"), comp);
+	dst = save_custmem (&len, 0);
+	save_chunk (f, dst, len, _T("CUM1"), comp);
+	dst = save_custmem (&len, 1);
+	save_chunk (f, dst, len, _T("CUM2"), comp);
 #ifdef AUTOCONFIG
 	dst = save_fram (&len, 0);
 	save_chunk (f, dst, len, _T("FRAM"), comp);

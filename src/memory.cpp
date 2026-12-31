@@ -98,6 +98,7 @@ uae_u8 ce_banktype[65536];
 uae_u8 ce_cachable[65536];
 
 static size_t bootrom_filepos, chip_filepos, bogo_filepos, a3000lmem_filepos, a3000hmem_filepos, mem25bit_filepos;
+static size_t custmem1_filepos, custmem2_filepos;
 
 /* Set if we notice during initialization that settings changed,
 and we must clear all memory to prevent bogus contents from confusing
@@ -2172,6 +2173,10 @@ static void allocate_memory (void)
 			restore_ram (a3000lmem_filepos, a3000lmem_bank.baseaddr);
 		if (a3000hmem_bank.allocated > 0)
 			restore_ram (a3000hmem_filepos, a3000hmem_bank.baseaddr);
+		if (custmem1_bank.allocated > 0)
+			restore_ram (custmem1_filepos, custmem1_bank.baseaddr);
+		if (custmem2_bank.allocated > 0)
+			restore_ram (custmem2_filepos, custmem2_bank.baseaddr);
 	}
 #endif
 
@@ -2183,6 +2188,8 @@ static void allocate_memory (void)
 	bogo_filepos = 0;
 	a3000lmem_filepos = 0;
 	a3000hmem_filepos = 0;
+	custmem1_filepos = 0;
+	custmem2_filepos = 0;
 	cpuboard_init();
 }
 
@@ -3126,6 +3133,27 @@ uae_u8 *save_a3000hram (int *len)
 {
 	*len = a3000hmem_bank.allocated;
 	return a3000hmem_bank.baseaddr;
+}
+
+/* The extra memory for the built-in replacement ROM (AROS). */
+uae_u8 *save_custmem (int *len, int num)
+{
+	addrbank *bank = num ? &custmem2_bank : &custmem1_bank;
+	*len = bank->allocated;
+	return bank->baseaddr;
+}
+
+void restore_custmem (int len, size_t filepos, int num)
+{
+	addrbank *bank = num ? &custmem2_bank : &custmem1_bank;
+	if (len != (int) bank->allocated) {
+		write_log (_T("extra memory %d: %d bytes in the state, %d here\n"), num + 1, len, (int) bank->allocated);
+		return;
+	}
+	if (num)
+		custmem2_filepos = filepos;
+	else
+		custmem1_filepos = filepos;
 }
 
 void restore_bootrom (int len, size_t filepos)

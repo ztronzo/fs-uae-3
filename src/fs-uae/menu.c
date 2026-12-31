@@ -1244,7 +1244,11 @@ static void update_main_menu(fs_emu_menu *menu)
 
     add_menu_item(menu, _("Emulator Control"),
                   FS_EMU_MENU_ITEM_TYPE_HEADING, NULL);
-    add_menu_item(menu, fs_emu_is_paused() ? _("Resume") : _("Pause"),
+    add_menu_item(menu, fs_emu_is_paused() ||
+#ifdef WITH_NETPLAY
+                  fs_emu_netplay_paused_by_others() ||
+#endif
+                  false ? _("Resume") : _("Pause"),
                   FS_EMU_MENU_ITEM_TYPE_ITEM, pause_function);
     item = add_menu_item(menu, _("Load State"), FS_EMU_MENU_ITEM_TYPE_ITEM,
                          load_states_menu_function);

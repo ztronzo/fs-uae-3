@@ -869,6 +869,40 @@ int fs_emu_get_input_event()
     return input_event;
 }
 
+static bool (*g_paused_action_test)(int action);
+
+void fs_emu_set_paused_action_test(bool (*test)(int action))
+{
+    g_paused_action_test = test;
+}
+
+/* Is an action which is done during a pause too (the test function returns
+ * true for it) waiting for the emulation? In net play also those received from
+ * the server for a later frame. */
+bool fs_emu_paused_action_waiting(void)
+{
+    bool (*test)(int action) = g_paused_action_test;
+    bool found = false;
+    if (test == NULL) {
+        return false;
+    }
+    fs_mutex_lock(g_input_event_mutex);
+    for (GList *link = g_input_event_queue->head; link; link = link->next) {
+        int event = FS_POINTER_TO_INT(link->data);
+        if ((event & 0x00ff0000) && test(event & 0xffff)) {
+            found = true;
+            break;
+        }
+    }
+    fs_mutex_unlock(g_input_event_mutex);
+#ifdef WITH_NETPLAY
+    if (!found && fs_emu_netplay_connected()) {
+        found = fse_netplay_input_event_waiting(test);
+    }
+#endif
+    return found;
+}
+
 void fs_emu_queue_input_event_internal(int input_event)
 {
     if (input_event == 0) {
@@ -929,6 +963,10 @@ void fs_emu_queue_input_event(int input_event)
 #endif
         fs_emu_queue_input_event_internal(input_event);
 #ifdef WITH_NETPLAY
+    } else if ((input_event & 0x00ff0000) && g_paused_action_test &&
+               g_paused_action_test(input_event & 0xffff) &&
+               (fs_emu_is_paused() || fs_emu_netplay_paused_by_others())) {
+        fse_netplay_push_events();
     }
 #endif
 }

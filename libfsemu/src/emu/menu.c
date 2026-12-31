@@ -1091,7 +1091,11 @@ static void enter_menu(void)
     }
 
     // Automatically pause emulation if not already paused and configured
-    if (!fs_emu_is_paused() && fs_config_get_boolean("menu_auto_pause") == 1)
+    if (!fs_emu_is_paused() &&
+#ifdef WITH_NETPLAY
+        !fs_emu_netplay_paused_by_others() &&
+#endif
+        fs_config_get_boolean("menu_auto_pause") == 1)
 	{
         fs_emu_pause(1);
 		g_fs_emu_resume_on_menu_exit = 1;  // Force resume on exit

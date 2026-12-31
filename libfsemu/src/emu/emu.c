@@ -232,11 +232,21 @@ void fs_emu_pause(int pause)
         fse_log("no pause function set");
         return;
     }
+#ifdef WITH_NETPLAY
+    if (pause && fs_emu_netplay_paused_by_others()) {
+        /* Already standing still: the same key continues the game. */
+        fse_netplay_resume_all();
+        return;
+    }
+#endif
     fse_log("fs_menu_pause %d\n", pause);
     //fs_emu_grab_input(g_pause_mode == 1);
     g_pause_mode = pause;
     g_pause_function(pause);
 	g_fs_emu_resume_on_menu_exit = 0;  // Don't resume emulation
+#ifdef WITH_NETPLAY
+    fse_netplay_pause_changed(pause != 0);
+#endif
 }
 
 int fs_emu_is_paused()

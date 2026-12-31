@@ -31,6 +31,7 @@
 #include "dialog.h"
 #include "emu_lua.h"
 #include "font.h"
+#include "netplay.h"
 #include "hud.h"
 #include "menu.h"
 #include "scanlines.h"
@@ -2170,6 +2171,27 @@ void fs_emu_video_render_function()
         fs_gl_texturing(1);
         fs_emu_draw_texture(TEXTURE_PAUSE, 160, 1080 - 160 - 64);
     }
+#ifdef WITH_NETPLAY
+    else {
+        char *names = fse_netplay_paused_by();
+        if (names) {
+            char *text = g_strdup_printf(_("Paused by %s"), names);
+            fs_gl_ortho_hd();
+            fs_gl_blending(1);
+            fs_gl_texturing(1);
+            fs_emu_draw_texture(TEXTURE_PAUSE, 160, 1080 - 160 - 64);
+            fs_emu_font_render_with_outline(fs_emu_font_get_menu(), text,
+                    250, 1080 - 160 - 28, 1.0, 1.0, 1.0, 1.0,
+                    0.0, 0.0, 0.0, 1.0, 2);
+            fs_emu_font_render_with_outline(fs_emu_font_get_menu(),
+                    _("Press Pause (or F12: Resume) to continue"),
+                    250, 1080 - 160 - 72, 0.8, 0.8, 0.8, 1.0,
+                    0.0, 0.0, 0.0, 1.0, 2);
+            g_free(text);
+            g_free(names);
+        }
+    }
+#endif
 #endif
 
     if (g_fs_emu_video_debug) {

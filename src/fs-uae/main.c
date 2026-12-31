@@ -714,6 +714,33 @@ static void pause_throttle(void)
     fs_emu_msleep(5);
 }
 
+static bool is_state_action(int action)
+{
+    return action == INPUTEVENT_SPC_STATESAVE ||
+            action == INPUTEVENT_SPC_STATERESTORE ||
+            (action >= INPUTEVENT_SPC_STATESAVE1 &&
+             action <= INPUTEVENT_SPC_STATESAVE9) ||
+            (action >= INPUTEVENT_SPC_STATERESTORE1 &&
+             action <= INPUTEVENT_SPC_STATERESTORE9);
+}
+
+/* A state is saved or loaded between two frames. While paused, the emulation
+ * runs a few frames for it: until it is done, and a loaded state is shown. */
+#define STATE_FRAMES_WHEN_PAUSED 6
+
+static bool run_paused_frame(void)
+{
+    static int frames = 0;
+    if (fs_emu_paused_action_waiting()) {
+        frames = STATE_FRAMES_WHEN_PAUSED;
+    }
+    if (frames > 0) {
+        frames--;
+        return true;
+    }
+    return false;
+}
+
 static void event_handler(int line)
 {
     // printf("%d\n", line);
@@ -789,13 +816,18 @@ static void event_handler(int line)
         }
         //return;
     }
-    while (fs_emu_is_paused()) {
+    while (fs_emu_is_paused() && !run_paused_frame()) {
         /*
         if (!event_handler_loop()) {
             break;
         }
         */
         pause_throttle();
+#ifdef WITH_NETPLAY
+        if (fs_emu_netplay_take_resume()) {
+            fs_emu_pause(0);
+        }
+#endif
         if (fs_emu_is_quitting()) {
             break;
         }
@@ -1719,6 +1751,7 @@ int main(int argc, char *argv[])
     fs_config_set_string_if_unset("themes_dir", fs_uae_themes_dir());
 
     fs_emu_set_pause_function(pause_function);
+    fs_emu_set_paused_action_test(is_state_action);
 
     //fs_uae_init_input();
     fse_init(FS_EMU_INIT_EVERYTHING);

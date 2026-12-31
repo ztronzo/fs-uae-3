@@ -118,6 +118,9 @@ typedef struct fs_emu_key_translation {
 } fs_emu_key_translation;
 
 int fs_emu_get_input_event();
+/* Actions which are done during a pause too, such as saving a state. */
+void fs_emu_set_paused_action_test(bool (*test)(int action));
+bool fs_emu_paused_action_waiting(void);
 void fs_emu_queue_action(int action, int state);
 
 void fs_emu_set_custom_overlay_state(int overlay, int state);
@@ -267,6 +270,10 @@ void fs_emu_netplay_update_ports(unsigned int ports);
 char *fs_emu_netplay_port_players(int port);
 void fs_emu_hud_add_chat_message(const char *text, const char *player);
 
+/* Net play: another player has paused, so this one is waiting. */
+bool fs_emu_netplay_paused_by_others(void);
+/* True once after another player has ended this player's pause. */
+bool fs_emu_netplay_take_resume(void);
 int fs_emu_netplay_enabled();
 int fs_emu_netplay_connected();
 void fs_emu_netplay_disconnect();

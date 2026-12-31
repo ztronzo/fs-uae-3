@@ -6,6 +6,8 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 
 ### Added
 
+- Net play: when a player pauses, the others see who it was (Paused by ABC), and everyone can continue the game with the pause key or Resume in the menu.
+- States can be saved and loaded while the game is paused, also in net play. The game stays paused.
 - A controller which is disconnected during a game and connected again works again, in the same port.
 - A controller which is connected during a game can be selected for a port in the menu (F12).
 - A menu title which is too long to fit slides to its end and back while it is selected.
@@ -79,6 +81,7 @@ The changes in each version of FS-UAE 3, newest first. From 3.3.0 on, the format
 
 ### Fixed
 
+- Saved states did not contain the extra memory of the built-in replacement Kickstart (AROS), so the Amiga could crash after loading one.
 - The A1200 with jit_compiler = 1 no longer stops with "64-bit pointer" on Linux and Intel Macs: the memory is reserved below 4 GB with 24-bit addressing too.
 - Collisions of sprites with the bitplanes, when no bitplane is enabled in CLXCON: only reported where there is a sprite, as on the Amiga and in WinUAE, not always for all sprites (Jumpman Junior: the pickups on level 2 killed the player).
 - The bundled controller configs (named by the controller's SDL GUID) are found again: SDL 2.26 and newer put a checksum of the controller's name in the GUID, which the configs, from before, do not have. A GUID without its config is now also tried without the checksum, as SDL does.

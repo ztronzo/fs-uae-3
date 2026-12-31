@@ -14,4 +14,13 @@ extern int g_fs_emu_netplay_player;
  * server does not tell who is connected. */
 bool fse_netplay_waiting_info(int *connected, int *players, int *start_in);
 
+bool fse_netplay_input_event_waiting(bool (*test)(int action));
+void fse_netplay_push_events(void);
+/* The names of the players who have paused, NULL if no other player has. */
+char *fse_netplay_paused_by(void);
+/* Ends the pause of everyone. */
+void fse_netplay_resume_all(void);
+/* This player has paused or resumed: the others are told. */
+void fse_netplay_pause_changed(bool paused);
+
 #endif // LIBFSEMU_NETPLAY_H_

@@ -46,6 +46,7 @@ void fs_emu_set_state_check_function(fs_emu_checksum_function function) {
 
 #include <fs/emu.h>
 #include <fs/emu/options.h>
+#include <fs/i18n.h>
 #include <fs/thread.h>
 
 #include "hud.h"
@@ -298,6 +299,23 @@ static void fs_emu_queue_netplay_input_event(int input_event) {
     fs_mutex_lock(g_input_event_mutex);
     g_queue_push_head(g_input_event_queue, FS_INT_TO_POINTER(input_event));
     fs_mutex_unlock(g_input_event_mutex);
+}
+
+bool fse_netplay_input_event_waiting(bool (*test)(int action))
+{
+    bool found = false;
+    fs_mutex_lock(g_input_event_mutex);
+    for (GList *link = g_input_event_queue->head; link; link = link->next) {
+        int event = FS_POINTER_TO_INT(link->data);
+        /* (the highest bit: not an event, but the end of a frame) */
+        if (!(event & 0x80000000) && (event & 0x00ff0000) &&
+                test(event & 0xffff)) {
+            found = true;
+            break;
+        }
+    }
+    fs_mutex_unlock(g_input_event_mutex);
+    return found;
 }
 
 static void uint_to_bytes(uint32_t message, unsigned char* buffer) {
@@ -780,6 +798,123 @@ char *fs_emu_netplay_port_players(int port)
     return g_string_free(text, FALSE);
 }
 
+/* Pause: the player who pauses stops, and the server lets the others wait for
+ * that player. "!paused" tells them who it is. "!resume", from any player,
+ * ends the pause of everyone. The server passes both on like chat. */
+
+#define PAUSED_MESSAGE "!paused"
+#define RESUME_MESSAGE "!resume"
+#define PUSH_MESSAGE "!push"
+
+static volatile bool g_player_paused[MAX_PLAYERS];
+static volatile bool g_resume_requested = false;
+
+static void clear_paused_players(void)
+{
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        g_player_paused[i] = false;
+    }
+}
+
+bool fs_emu_netplay_paused_by_others(void)
+{
+    if (!fs_emu_netplay_connected()) {
+        return false;
+    }
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (g_player_paused[i] && i != g_fs_emu_netplay_player) {
+            return true;
+        }
+    }
+    return false;
+}
+
+char *fse_netplay_paused_by(void)
+{
+    if (!fs_emu_netplay_paused_by_others()) {
+        return NULL;
+    }
+    GString *text = g_string_new("");
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (g_player_paused[i]) {
+            g_string_append_printf(text, "%s%s", text->len ? ", " : "",
+                                   g_fs_emu_players[i].tag);
+        }
+    }
+    return g_string_free(text, FALSE);
+}
+
+void fse_netplay_resume_all(void)
+{
+    clear_paused_players();
+    fs_emu_send_netplay_message(RESUME_MESSAGE);
+    fs_emu_hud_add_chat_message(_("resumed the game"),
+                                fs_emu_get_netplay_tag(-1));
+    fs_emu_menu_update_current();
+}
+
+void fse_netplay_pause_changed(bool paused)
+{
+    int player = g_fs_emu_netplay_player;
+    if (paused) {
+        g_resume_requested = false;
+    }
+    if (!fs_emu_netplay_connected() || player < 0 || player >= MAX_PLAYERS ||
+            g_player_paused[player] == paused || fs_emu_is_quitting()) {
+        return;
+    }
+    if (!paused) {
+        fse_netplay_resume_all();
+        return;
+    }
+    g_player_paused[player] = true;
+    fs_emu_send_netplay_message(PAUSED_MESSAGE);
+    fs_emu_hud_add_chat_message(_("paused the game"),
+                                fs_emu_get_netplay_tag(-1));
+}
+
+bool fs_emu_netplay_take_resume(void)
+{
+    if (!g_resume_requested) {
+        return false;
+    }
+    g_resume_requested = false;
+    return true;
+}
+
+/* The server sends input events with the next frame, which does not come while
+ * a player has paused. Text is sent at once, with everything before it. */
+void fse_netplay_push_events(void)
+{
+    fs_emu_send_netplay_message(PUSH_MESSAGE);
+}
+
+static bool process_pause_message(const char *text, int from_player)
+{
+    if (strcmp(text, PUSH_MESSAGE) == 0) {
+        return true;
+    }
+    bool paused = strcmp(text, PAUSED_MESSAGE) == 0;
+    if (!paused && strcmp(text, RESUME_MESSAGE) != 0) {
+        return false;
+    }
+    if (from_player < 0 || from_player >= MAX_PLAYERS) {
+        return true;
+    }
+    if (paused) {
+        g_player_paused[from_player] = true;
+    } else {
+        clear_paused_players();
+        /* Used by the emulation thread, which is waiting in its pause. */
+        g_resume_requested = fs_emu_is_paused();
+    }
+    fs_emu_hud_add_chat_message(
+            paused ? _("paused the game") : _("resumed the game"),
+            fs_emu_get_netplay_tag(from_player));
+    fs_emu_menu_update_current();
+    return true;
+}
+
 static void process_text_message(const char *text, int from_player) {
     //printf("process message from player %d -- self = %d\n",
     //        from_player, g_fs_emu_netplay_player);
@@ -794,13 +929,15 @@ static void process_text_message(const char *text, int from_player) {
     g_free(line);
     */
 
-    if (process_ports_message(text, from_player)) {
+    if (process_ports_message(text, from_player) ||
+            process_pause_message(text, from_player)) {
         return;
     }
     if (strcmp(text, "CLIENT DISCONNECTED") == 0 &&
             from_player >= 0 && from_player < MAX_PLAYERS) {
         /* From the server. */
         g_player_ports[from_player] = 0;
+        g_player_paused[from_player] = false;
         fs_emu_menu_update_current();
     }
     fs_emu_hud_add_chat_message(text, fs_emu_get_netplay_tag(from_player));
